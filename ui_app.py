@@ -161,7 +161,7 @@ class ProgrammingChallengeApp:
         ).pack(anchor="w")
 
         self.make_label(
-            bottom, "Version 1.0", 9,
+            bottom, "Alpha Version (v0.1-alpha)", 9,
             self.muted, False, self.sidebar
         ).pack(anchor="w", pady=5)
 
