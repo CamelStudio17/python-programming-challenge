@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "username": "Hubner",
+    "level": "hacker",
+    "skor_dasar": 0,
+    "speed_points": 0,
+    "grade": "D"
+  }
+]
