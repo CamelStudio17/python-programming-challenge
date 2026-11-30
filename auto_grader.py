@@ -83,13 +83,3 @@ def grade_answer(level, question_data, user_answer):
 
         except Exception as error:
             return {"is_correct": False, "output": "", "message": f"Kode Error: {error}"}
-
-
-# contoh tes untuk kode ini
-if __name__ == "__main__":
-    print(grade_answer("noob", {"answer": "A"}, "A"))
-    print(grade_answer("pro", {"expected_output": "10"}, "print(5 + 5)"))
-    print(grade_answer("hacker", {
-        "function_name": "kali",
-        "test_cases": [{"inputs": [3, 4], "expected": 12}]
-    }, "def kali(a, b):\n    return a * b"))

@@ -124,18 +124,3 @@ class QuizEngine:
             json.dump(data_lama, file, indent=2)
 
         return hasil_akhir
-
-
-if __name__ == "__main__":
-    engine = QuizEngine()
-    engine.username = "Abner"
-    engine.level = "noob"
-    engine.soal_terpilih = [
-        {"id": f"N{i}", "question": "Tes", "options": ["A. 1"], "answer": "A"}
-        for i in range(1, 6)
-    ]
-
-    for _ in range(5):
-        engine.submit_answer("A", time_taken=4.0)
-
-    print("Hasil Akhir:", engine.get_final_result())
