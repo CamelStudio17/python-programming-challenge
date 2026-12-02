@@ -1,16 +1,16 @@
 [
   {
-    "username": "satrioi",
-    "level": "pro",
-    "skor_dasar": 20,
-    "speed_points": 6,
-    "grade": "D"
-  },
-  {
-    "username": "satrioi",
+    "username": "ghatfan",
     "level": "pro",
     "skor_dasar": 20,
     "speed_points": 10,
+    "grade": "D"
+  },
+  {
+    "username": "gubner",
+    "level": "noob",
+    "skor_dasar": 20,
+    "speed_points": 6,
     "grade": "D"
   }
 ]
