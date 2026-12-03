@@ -12,5 +12,47 @@
     "skor_dasar": 20,
     "speed_points": 6,
     "grade": "D"
+  },
+  {
+    "username": "kopet",
+    "level": "noob",
+    "skor_dasar": 0,
+    "speed_points": 0,
+    "grade": "D"
+  },
+  {
+    "username": "kucing",
+    "level": "noob",
+    "skor_dasar": 0,
+    "speed_points": 0,
+    "grade": "D"
+  },
+  {
+    "username": "test",
+    "level": "noob",
+    "skor_dasar": 0,
+    "speed_points": 0,
+    "grade": "D"
+  },
+  {
+    "username": "KING ABNER",
+    "level": "noob",
+    "skor_dasar": 80,
+    "speed_points": 9,
+    "grade": "B-"
+  },
+  {
+    "username": "BANG SAT RIA",
+    "level": "noob",
+    "skor_dasar": 80,
+    "speed_points": 25,
+    "grade": "B+"
+  },
+  {
+    "username": "GHATPUN",
+    "level": "noob",
+    "skor_dasar": 60,
+    "speed_points": 12,
+    "grade": "C"
   }
 ]
