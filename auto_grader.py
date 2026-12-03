@@ -2,15 +2,37 @@ import io
 from contextlib import redirect_stdout
 
 
+def preview_code(user_answer):
+    if user_answer.strip() == "":
+        return {"success": False, "output": "Kode masih kosong!"}
+
+    if "input(" in user_answer:
+        return {
+            "success": False,
+            "output": "Jangan gunakan input() di arena ini, langsung tulis nilai variabelnya."
+        }
+
+    try:
+        penampung = io.StringIO()
+        with redirect_stdout(penampung):
+            exec(user_answer, {})
+
+        hasil = penampung.getvalue().strip()
+        if hasil == "":
+            hasil = "(Program berjalan lancar tanpa output print)"
+        return {"success": True, "output": hasil}
+
+    except Exception as error:
+        return {"success": False, "output": f"Kode Error: {error}"}
+
+
 def grade_answer(level, question_data, user_answer):
     level = level.lower().strip()
 
-    # 1. level 1
     if level == "noob":
         kunci = question_data["answer"].strip().upper()
         jawaban = user_answer.strip().upper()
 
-        # Ambil huruf depannya saja kalau jawaban berbentuk "A. teks opsi"
         if "." in jawaban:
             jawaban = jawaban.split(".")[0].strip()
 
@@ -19,13 +41,18 @@ def grade_answer(level, question_data, user_answer):
         else:
             return {"is_correct": False, "output": jawaban, "message": f"Salah, harusnya {kunci}"}
 
-    # 2. level 2 
     elif level == "pro":
         if user_answer.strip() == "":
             return {"is_correct": False, "output": "", "message": "Kode masih kosong!"}
 
+        if "input(" in user_answer:
+            return {
+                "is_correct": False,
+                "output": "",
+                "message": "Jangan gunakan input(), langsung isi nilai variabel di dalam kode."
+            }
+
         try:
-            # Belokkan hasil print() agar masuk ke variabel 'penampung'
             penampung = io.StringIO()
             with redirect_stdout(penampung):
                 exec(user_answer, {})
@@ -43,18 +70,23 @@ def grade_answer(level, question_data, user_answer):
                 }
 
         except Exception as error:
-            # Kalau indentasi berantakan atau sintaks salah, otomatis masuk ke sini
             return {"is_correct": False, "output": "", "message": f"Kode Error: {error}"}
 
-    # 3. level 3
     elif level == "hacker":
         if user_answer.strip() == "":
             return {"is_correct": False, "output": "", "message": "Kode masih kosong!"}
 
+        if "input(" in user_answer:
+            return {
+                "is_correct": False,
+                "output": "",
+                "message": "Jangan gunakan input() di dalam fungsi, gunakan parameter fungsi."
+            }
+
         try:
-            # Simpan fungsi buatan pemain ke dalam dictionary 'ruang_kode'
             ruang_kode = {}
-            exec(user_answer, ruang_kode)
+            with redirect_stdout(io.StringIO()):
+                exec(user_answer, ruang_kode)
 
             nama_fungsi = question_data["function_name"]
             if nama_fungsi not in ruang_kode:
@@ -66,11 +98,18 @@ def grade_answer(level, question_data, user_answer):
 
             fungsi_pemain = ruang_kode[nama_fungsi]
 
-            # Uji fungsi pemain dengan setiap angka di test_cases
             for case in question_data["test_cases"]:
                 angka_input = case["inputs"]
                 target = case["expected"]
-                hasil = fungsi_pemain(*angka_input)
+                with redirect_stdout(io.StringIO()):
+                    hasil = fungsi_pemain(*angka_input)
+
+                if hasil is None and target is not None:
+                    return {
+                        "is_correct": False,
+                        "output": "None",
+                        "message": "Fungsimu mengembalikan None. Pastikan pakai 'return', bukan 'print()'!"
+                    }
 
                 if hasil != target:
                     return {
