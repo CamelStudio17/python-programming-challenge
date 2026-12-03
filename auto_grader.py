@@ -9,7 +9,7 @@ def preview_code(user_answer):
     if "input(" in user_answer:
         return {
             "success": False,
-            "output": "Jangan gunakan input() di arena ini, langsung tulis nilai variabelnya."
+            "output": "Jangan gunakan input() di arena ini, langsung isi nilai variabel di dalam kode."
         }
 
     try:
@@ -19,7 +19,7 @@ def preview_code(user_answer):
 
         hasil = penampung.getvalue().strip()
         if hasil == "":
-            hasil = "(Program berjalan lancar tanpa output print)"
+            hasil = "(Kode berjalan lancar tanpa output print)"
         return {"success": True, "output": hasil}
 
     except Exception as error:
@@ -60,13 +60,20 @@ def grade_answer(level, question_data, user_answer):
             hasil_print = penampung.getvalue().strip()
             target = question_data["expected_output"].strip()
 
+            if hasil_print == "":
+                return {
+                    "is_correct": False,
+                    "output": "",
+                    "message": "Tidak ada output! Pastikan kamu memanggil print()."
+                }
+
             if hasil_print == target:
                 return {"is_correct": True, "output": hasil_print, "message": "Output sesuai!"}
             else:
                 return {
                     "is_correct": False,
                     "output": hasil_print,
-                    "message": f"Output salah.\nHasilmu: {hasil_print}\nSeharusnya: {target}"
+                    "message": f"Output salah. Hasilmu: {hasil_print} | Seharusnya: {target}"
                 }
 
         except Exception as error:
@@ -115,7 +122,7 @@ def grade_answer(level, question_data, user_answer):
                     return {
                         "is_correct": False,
                         "output": str(hasil),
-                        "message": f"Gagal saat input {angka_input}. Hasilmu {hasil}, harusnya {target}"
+                        "message": f"Gagal pada input {angka_input}. Hasilmu {hasil}, harusnya {target}"
                     }
 
             return {"is_correct": True, "output": "Semua tes lolos!", "message": "Sempurna!"}

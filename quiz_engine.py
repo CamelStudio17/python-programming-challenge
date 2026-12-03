@@ -1,5 +1,6 @@
 import json
 import random
+from datetime import datetime
 from auto_grader import grade_answer, preview_code
 
 
@@ -74,14 +75,14 @@ class QuizEngine:
 
         if self.speed_points >= 5:
             self.speed_points -= 5
-            biaya_info = "-5 Speed Points"
+            biaya_info = "-5 Poin Kecepatan"
         elif self.sisa_waktu > 20:
             self.sisa_waktu -= 15
             biaya_info = "-15 Detik"
         else:
             return {
                 "success": False,
-                "hint": "Poin kecepatan dan sisa waktu tidak cukup untuk membuka hint!",
+                "hint": "Poin kecepatan dan sisa waktu tidak cukup untuk membuka petunjuk!",
                 "sisa_waktu": self.sisa_waktu,
                 "speed_points": self.speed_points
             }
@@ -166,6 +167,7 @@ class QuizEngine:
             "streak": self.streak,
             "skor_dasar": self.skor_dasar,
             "speed_points": self.speed_points,
+            "score": self.skor_dasar + self.speed_points,
             "nyawa": self.nyawa,
             "sisa_waktu": self.sisa_waktu,
             "game_over": game_over,
@@ -196,13 +198,18 @@ class QuizEngine:
     def get_final_result(self) -> dict:
         akurasi = round((self.benar_count / self.total_dijawab) * 100, 1) if self.total_dijawab > 0 else 0.0
         rata_waktu = round(sum(self.waktu_per_soal) / len(self.waktu_per_soal), 2) if self.waktu_per_soal else 0.0
+        tanggal_main = datetime.now().strftime("%d %b %Y")
+        total_skor = self.skor_dasar + self.speed_points
 
         hasil_akhir = {
             "username": self.username,
             "level": self.level,
             "skor_dasar": self.skor_dasar,
             "speed_points": self.speed_points,
+            "score": total_skor,
             "grade": self._tentukan_grade(),
+            "date": tanggal_main,
+            "mission_date": tanggal_main,
             "akurasi": akurasi,
             "rata_rata_waktu": rata_waktu,
             "max_streak": self.max_streak,
@@ -227,7 +234,10 @@ class QuizEngine:
             records = [r for r in records if r.get("level", "").lower() == level_filter.lower()]
 
         records.sort(
-            key=lambda x: (x.get("skor_dasar", 0) + x.get("speed_points", 0), x.get("skor_dasar", 0)),
+            key=lambda x: (
+                x.get("score", x.get("skor_dasar", 0) + x.get("speed_points", 0)),
+                x.get("skor_dasar", 0)
+            ),
             reverse=True
         )
 
