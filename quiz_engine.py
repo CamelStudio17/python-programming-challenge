@@ -1,6 +1,6 @@
 import json
 import random
-from auto_grader import grade_answer
+from auto_grader import grade_answer, preview_code
 
 
 class QuizEngine:
@@ -8,7 +8,6 @@ class QuizEngine:
         self.question_file = question_file
         self.leaderboard_file = leaderboard_file
 
-        # Status permainan awal
         self.username = ""
         self.level = "noob"
         self.soal_terpilih = []
@@ -16,10 +15,17 @@ class QuizEngine:
         self.skor_dasar = 0
         self.speed_points = 0
         self.nyawa = 2
-        self.sisa_waktu = 300  # 5 menit = 300 detik
+        self.sisa_waktu = 300
+
+        self.streak = 0
+        self.max_streak = 0
+        self.benar_count = 0
+        self.total_dijawab = 0
+        self.waktu_per_soal = []
+        self.soal_salah = []
+        self.hint_terpakai = False
 
     def start_game(self, username: str, level: str) -> dict:
-        """Memulai sesi baru, mengacak 5 soal dari JSON, dan mereset skor/nyawa/waktu."""
         self.username = username.strip() or "Player"
         self.level = level.lower().strip()
         self.index_soal = 0
@@ -27,6 +33,14 @@ class QuizEngine:
         self.speed_points = 0
         self.nyawa = 2
         self.sisa_waktu = 300
+
+        self.streak = 0
+        self.max_streak = 0
+        self.benar_count = 0
+        self.total_dijawab = 0
+        self.waktu_per_soal = []
+        self.soal_salah = []
+        self.hint_terpakai = False
 
         with open(self.question_file, "r", encoding="utf-8") as file:
             semua_soal = json.load(file)
@@ -37,8 +51,65 @@ class QuizEngine:
 
         return self.soal_terpilih[0] if self.soal_terpilih else {}
 
+    def test_run_code(self, user_answer: str) -> dict:
+        return preview_code(user_answer)
+
+    def use_hint(self) -> dict:
+        if not self.soal_terpilih or self.index_soal >= len(self.soal_terpilih):
+            return {
+                "success": False,
+                "hint": "Tidak ada soal aktif.",
+                "sisa_waktu": self.sisa_waktu,
+                "speed_points": self.speed_points
+            }
+
+        if self.hint_terpakai:
+            soal = self.soal_terpilih[self.index_soal]
+            return {
+                "success": True,
+                "hint": self._ambil_teks_hint(soal),
+                "sisa_waktu": self.sisa_waktu,
+                "speed_points": self.speed_points
+            }
+
+        if self.speed_points >= 5:
+            self.speed_points -= 5
+            biaya_info = "-5 Speed Points"
+        elif self.sisa_waktu > 20:
+            self.sisa_waktu -= 15
+            biaya_info = "-15 Detik"
+        else:
+            return {
+                "success": False,
+                "hint": "Poin kecepatan dan sisa waktu tidak cukup untuk membuka hint!",
+                "sisa_waktu": self.sisa_waktu,
+                "speed_points": self.speed_points
+            }
+
+        self.hint_terpakai = True
+        soal = self.soal_terpilih[self.index_soal]
+        return {
+            "success": True,
+            "hint": f"({biaya_info}) {self._ambil_teks_hint(soal)}",
+            "sisa_waktu": self.sisa_waktu,
+            "speed_points": self.speed_points
+        }
+
+    def _ambil_teks_hint(self, soal: dict) -> str:
+        if "hint" in soal and soal["hint"]:
+            return soal["hint"]
+
+        if self.level == "noob":
+            kunci = soal.get("answer", "").upper()
+            opsi_salah = [h for h in ["A", "B", "C", "D"] if h != kunci]
+            eliminasi = random.choice(opsi_salah) if opsi_salah else ""
+            return f"Eliminasi: Jawaban BUKAN opsi {eliminasi}."
+        elif self.level == "pro":
+            return f"Target output yang harus muncul persis adalah: {soal.get('expected_output', '')}"
+        else:
+            return f"Pastikan fungsi '{soal.get('function_name', '')}' memakai 'return' untuk mengembalikan hasil."
+
     def _hitung_poin_kecepatan(self, time_taken: float) -> int:
-        """Menghitung bonus poin kecepatan sesuai pengali batas waktu tiap level."""
         pengali_level = {"noob": 1, "pro": 3, "hacker": 6}
         faktor = pengali_level.get(self.level, 1)
 
@@ -51,20 +122,38 @@ class QuizEngine:
         return 0
 
     def submit_answer(self, user_answer: str, time_taken: float) -> dict:
-        """Memeriksa jawaban lewat auto_grader, memperbarui skor/nyawa/waktu, dan lanjut soal."""
         soal_sekarang = self.soal_terpilih[self.index_soal]
         hasil_cek = grade_answer(self.level, soal_sekarang, user_answer)
 
+        self.total_dijawab += 1
+        self.waktu_per_soal.append(time_taken)
+
         bonus_speed = 0
+        combo_bonus = 0
+
         if hasil_cek["is_correct"]:
+            self.benar_count += 1
             self.skor_dasar += 20
             self.sisa_waktu += 20
             bonus_speed = self._hitung_poin_kecepatan(time_taken)
             self.speed_points += bonus_speed
+
+            self.streak += 1
+            if self.streak > self.max_streak:
+                self.max_streak = self.streak
+
+            if self.streak % 3 == 0:
+                combo_bonus = 10
+                self.speed_points += combo_bonus
+                self.sisa_waktu += 15
         else:
             self.nyawa -= 1
+            self.streak = 0
+            self.soal_salah.append(soal_sekarang.get("id", f"Soal {self.index_soal + 1}"))
 
         self.index_soal += 1
+        self.hint_terpakai = False
+
         game_over = (self.nyawa <= 0) or (self.sisa_waktu <= 0) or (self.index_soal >= len(self.soal_terpilih))
         soal_berikutnya = None if game_over else self.soal_terpilih[self.index_soal]
 
@@ -73,6 +162,8 @@ class QuizEngine:
             "output": hasil_cek["output"],
             "message": hasil_cek["message"],
             "bonus_speed": bonus_speed,
+            "combo_bonus": combo_bonus,
+            "streak": self.streak,
             "skor_dasar": self.skor_dasar,
             "speed_points": self.speed_points,
             "nyawa": self.nyawa,
@@ -82,9 +173,8 @@ class QuizEngine:
         }
 
     def _tentukan_grade(self) -> str:
-        """Menentukan predikat S, A+ sampai D dari kombinasi skor dasar dan poin kecepatan."""
         if self.skor_dasar == 100:
-            if self.speed_points == 50:
+            if self.speed_points >= 50:
                 return "S"
             elif self.speed_points >= 30:
                 return "A+"
@@ -104,23 +194,41 @@ class QuizEngine:
         return "D"
 
     def get_final_result(self) -> dict:
-        """Mengembalikan rekap akhir dan menyimpannya ke data/leaderboard.json."""
+        akurasi = round((self.benar_count / self.total_dijawab) * 100, 1) if self.total_dijawab > 0 else 0.0
+        rata_waktu = round(sum(self.waktu_per_soal) / len(self.waktu_per_soal), 2) if self.waktu_per_soal else 0.0
+
         hasil_akhir = {
             "username": self.username,
             "level": self.level,
             "skor_dasar": self.skor_dasar,
             "speed_points": self.speed_points,
-            "grade": self._tentukan_grade()
+            "grade": self._tentukan_grade(),
+            "akurasi": akurasi,
+            "rata_rata_waktu": rata_waktu,
+            "max_streak": self.max_streak,
+            "soal_salah": self.soal_salah
         }
 
-        try:
-            with open(self.leaderboard_file, "r", encoding="utf-8") as file:
-                data_lama = json.load(file)
-        except (FileNotFoundError, json.JSONDecodeError):
-            data_lama = []
-
+        data_lama = self.get_leaderboard(limit=0)
         data_lama.append(hasil_akhir)
         with open(self.leaderboard_file, "w", encoding="utf-8") as file:
             json.dump(data_lama, file, indent=2)
 
         return hasil_akhir
+
+    def get_leaderboard(self, level_filter="all", limit=10) -> list:
+        try:
+            with open(self.leaderboard_file, "r", encoding="utf-8") as file:
+                records = json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError):
+            records = []
+
+        if level_filter != "all":
+            records = [r for r in records if r.get("level", "").lower() == level_filter.lower()]
+
+        records.sort(
+            key=lambda x: (x.get("skor_dasar", 0) + x.get("speed_points", 0), x.get("skor_dasar", 0)),
+            reverse=True
+        )
+
+        return records[:limit] if limit > 0 else records
