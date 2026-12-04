@@ -1,25 +1,22 @@
 import tkinter as tk
 from tkinter import messagebox
-import json
-import random
 import time
 from datetime import datetime
 
 from quiz_engine import QuizEngine
-from auto_grader import grade_answer
 
 
 class ProgrammingChallengeApp:
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title("PyChallenge | Cosmic Frontier")
+        self.root.title("PyChallenge | Perbatasan Kosmik v0.4.0")
         self.root.geometry("1440x900")
         self.root.minsize(1100, 740)
         self.root.configure(bg="#080B18")
-
         self.root.bind("<F11>", self.toggle_fullscreen)
         self.root.bind("<Escape>", self.exit_fullscreen)
         self.root.bind("<Control-Return>", self.submit_shortcut)
+        self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         self.colors = {
             "background": "#080B18",
@@ -37,50 +34,55 @@ class ProgrammingChallengeApp:
             "border": "#293653"
         }
 
-        self.questions_path = "data/questions.json"
-        self.leaderboard_path = "data/leaderboard.json"
-
         self.engine = None
-        self.backend_mode = False
-
         self.username = ""
         self.level = "noob"
         self.selected_level = "noob"
-
-        self.questions = []
         self.current_question = {}
-
-        self.question_index = 0
-        self.question_number = 1
         self.total_questions = 5
+        self.question_number = 1
 
         self.remaining_time = 300
         self.lives = 2
         self.score = 0
         self.speed_points = 0
         self.correct_answers = 0
+        self.streak = 0
 
-        self.question_start_time = 0
+        self.question_start_time = 0.0
         self.timer_job = None
+        self.transition_job = None
         self.game_active = False
         self.submitting = False
         self.result_saved = False
+        self.fullscreen = False
 
         self.selected_answer = tk.StringVar(value="")
-
+        self.option_buttons = []
         self.answer_editor = None
         self.output_widget = None
+        self.feedback_label = None
         self.submit_button = None
+        self.test_button = None
+        self.hint_button = None
         self.hero_canvas = None
         self.hero_start_button = None
-
-        self.fullscreen = False
+        self.quiz_status_label = None
 
         self.show_dashboard()
 
     @property
     def c(self):
         return self.colors
+
+    def run(self):
+        self.root.mainloop()
+
+    def on_close(self):
+        self.game_active = False
+        self.stop_timer()
+        self.stop_transition()
+        self.root.destroy()
 
     def toggle_fullscreen(self, event=None):
         self.fullscreen = not self.fullscreen
@@ -91,16 +93,18 @@ class ProgrammingChallengeApp:
         self.root.attributes("-fullscreen", False)
 
     def submit_shortcut(self, event=None):
-        if self.game_active and not self.submitting:
+        if self.game_active and not self.submitting and self.level != "noob":
             self.submit_answer()
-
-    def run(self):
-        self.root.mainloop()
 
     def stop_timer(self):
         if self.timer_job is not None:
             self.root.after_cancel(self.timer_job)
             self.timer_job = None
+
+    def stop_transition(self):
+        if self.transition_job is not None:
+            self.root.after_cancel(self.transition_job)
+            self.transition_job = None
 
     def clear_screen(self):
         for widget in self.root.winfo_children():
@@ -127,14 +131,8 @@ class ProgrammingChallengeApp:
             "fg": color or self.c["white"],
             "font": ("Segoe UI", size, weight)
         }
-
         options.update(kwargs)
-
-        return tk.Label(
-            parent,
-            text=text,
-            **options
-        )
+        return tk.Label(parent, text=text, **options)
 
     def button(
         self,
@@ -157,9 +155,7 @@ class ProgrammingChallengeApp:
             "pady": 11,
             "cursor": "hand2"
         }
-
         options.update(kwargs)
-
         return tk.Button(
             parent,
             text=text,
@@ -179,7 +175,7 @@ class ProgrammingChallengeApp:
             **kwargs
         )
 
-    def create_sidebar(self, parent, active="dashboard"):
+    def buat_sidebar(self, parent, aktif="beranda"):
         sidebar = self.frame(
             parent,
             self.c["sidebar"],
@@ -189,7 +185,7 @@ class ProgrammingChallengeApp:
         sidebar.pack_propagate(False)
 
         brand = self.frame(sidebar, self.c["sidebar"])
-        brand.pack(fill="x", padx=22, pady=(30, 32))
+        brand.pack(fill="x", padx=20, pady=(28, 30))
 
         logo = self.frame(brand, self.c["sidebar"])
         logo.pack(anchor="w")
@@ -202,320 +198,203 @@ class ProgrammingChallengeApp:
             highlightthickness=0
         )
         logo_canvas.pack(side="left", padx=(0, 9))
-
-        logo_canvas.create_oval(
-            4, 4, 34, 34,
-            outline=self.c["blue"],
-            width=2
-        )
-        logo_canvas.create_oval(
-            9, 9, 29, 29,
-            outline=self.c["purple"],
-            width=2
-        )
-        logo_canvas.create_oval(
-            17, 17, 23, 23,
-            fill=self.c["gold"],
-            outline=""
-        )
-        logo_canvas.create_line(
-            1, 19, 37, 19,
-            fill=self.c["blue"],
-            width=1
-        )
+        logo_canvas.create_oval(4, 4, 34, 34, outline=self.c["blue"], width=2)
+        logo_canvas.create_oval(9, 9, 29, 29, outline=self.c["purple"], width=2)
+        logo_canvas.create_oval(17, 17, 23, 23, fill=self.c["gold"], outline="")
+        logo_canvas.create_line(1, 19, 37, 19, fill=self.c["blue"], width=1)
 
         brand_text = self.frame(logo, self.c["sidebar"])
         brand_text.pack(side="left")
-
-        self.label(
-            brand_text,
-            "PYCHALLENGE",
-            15,
-            self.c["white"],
-            "bold"
-        ).pack(anchor="w")
-
-        self.label(
-            brand_text,
-            "COSMIC FRONTIER",
-            7,
-            self.c["blue"],
-            "bold"
-        ).pack(anchor="w", pady=(3, 0))
+        self.label(brand_text, "PYCHALLENGE", 15, self.c["white"], "bold").pack(anchor="w")
+        self.label(brand_text, "PERBATASAN KOSMIK", 7, self.c["blue"], "bold").pack(anchor="w", pady=(3, 0))
 
         self.label(
             sidebar,
-            "COMMAND CENTER",
+            "PUSAT KENDALI",
             8,
             self.c["muted"],
             "bold"
         ).pack(anchor="w", padx=22, pady=(0, 12))
 
-        navigation = [
-            ("dashboard", "◈", "Dashboard", self.show_dashboard),
-            ("mission", "◎", "Start Mission", self.show_start_dialog),
-            ("leaderboard", "≡", "Leaderboard", self.show_leaderboard),
-            ("achievement", "◇", "Achievement", self.show_achievement),
-            ("about", "ⓘ", "About", self.show_about)
+        navigasi = [
+            ("beranda", "◈", "Beranda", self.show_dashboard),
+            ("misi", "◎", "Mulai Misi", self.show_start_dialog),
+            ("peringkat", "≡", "Papan Peringkat", self.show_leaderboard),
+            ("pencapaian", "◇", "Pencapaian", self.show_achievement),
+            ("tentang", "ⓘ", "Tentang", self.show_about)
         ]
 
-        for key, symbol, title, command in navigation:
-            selected = key == active
-
-            nav_button = tk.Button(
+        for key, simbol, judul, perintah in navigasi:
+            terpilih = key == aktif
+            tombol = tk.Button(
                 sidebar,
-                text=f"{symbol}     {title}",
-                command=command,
-                bg=self.c["panel"] if selected else self.c["sidebar"],
-                fg=self.c["blue"] if selected else self.c["muted"],
+                text=f"{simbol}     {judul}",
+                command=perintah,
+                bg=self.c["panel"] if terpilih else self.c["sidebar"],
+                fg=self.c["blue"] if terpilih else self.c["muted"],
                 activebackground=self.c["panel2"],
                 activeforeground=self.c["white"],
-                font=(
-                    "Segoe UI",
-                    10,
-                    "bold" if selected else "normal"
-                ),
+                font=("Segoe UI", 10, "bold" if terpilih else "normal"),
                 anchor="w",
                 padx=18,
-                pady=13,
+                pady=12,
                 relief="flat",
                 bd=0,
                 cursor="hand2"
             )
-            nav_button.pack(fill="x", padx=10, pady=3)
-
-            if selected:
-                nav_button.configure(
+            tombol.pack(fill="x", padx=10, pady=3)
+            if terpilih:
+                tombol.configure(
                     highlightthickness=1,
                     highlightbackground=self.c["purple"]
                 )
 
-        self.frame(
-            sidebar,
-            self.c["border"],
-            height=1
-        ).pack(fill="x", padx=20, pady=24)
+        self.frame(sidebar, self.c["border"], height=1).pack(
+            fill="x",
+            padx=20,
+            pady=22
+        )
 
-        self.label(
-            sidebar,
-            "GALAXY STATUS",
-            8,
-            self.c["muted"],
-            "bold"
-        ).pack(anchor="w", padx=22)
+        self.label(sidebar, "STATUS GALAKSI", 8, self.c["muted"], "bold").pack(
+            anchor="w",
+            padx=22
+        )
 
         status = self.frame(sidebar, self.c["sidebar"])
-        status.pack(fill="x", padx=22, pady=(12, 0))
-
-        self.label(
-            status,
-            "●",
-            9,
-            self.c["green"]
-        ).pack(side="left")
-
-        self.label(
-            status,
-            "SYSTEM ONLINE",
-            8,
-            self.c["green"],
-            "bold"
-        ).pack(side="left", padx=7)
+        status.pack(fill="x", padx=22, pady=(10, 0))
+        self.label(status, "●", 9, self.c["green"]).pack(side="left")
+        self.label(status, "SISTEM AKTIF", 8, self.c["green"], "bold").pack(
+            side="left",
+            padx=7
+        )
 
         player = self.frame(
             sidebar,
             self.c["panel"],
             padx=13,
-            pady=13
+            pady=12
         )
-        player.pack(side="bottom", fill="x", padx=12, pady=15)
-
+        player.pack(side="bottom", fill="x", padx=12, pady=14)
+        self.label(player, "PILOT SAAT INI", 7, self.c["muted"], "bold").pack(anchor="w")
         self.label(
             player,
-            "CURRENT PILOT",
-            7,
-            self.c["muted"],
-            "bold"
-        ).pack(anchor="w")
-
-        self.label(
-            player,
-            self.username if self.username else "GUEST PILOT",
+            self.username if self.username else "PILOT TAMU",
             10,
             self.c["white"],
             "bold"
         ).pack(anchor="w", pady=(5, 2))
-
-        self.label(
-            player,
-            "EXPLORER CLASS",
-            7,
-            self.c["blue"]
-        ).pack(anchor="w")
+        self.label(player, "KELAS PENJELAJAH", 7, self.c["blue"]).pack(anchor="w")
 
         return sidebar
 
-    def draw_stars(self, canvas, width, height, count=90):
-        for index in range(count):
-            x = (index * 137 + 29) % max(1, width)
-            y = (index * 83 + 17) % max(1, height)
-            radius = 1 if index % 4 else 2
-
-            if index % 3 == 0:
-                color = self.c["blue"]
-            elif index % 3 == 1:
-                color = self.c["white"]
-            else:
-                color = self.c["muted"]
-
+    def gambar_bintang(self, canvas, lebar, tinggi, jumlah=90):
+        for indeks in range(jumlah):
+            x = (indeks * 137 + 29) % max(1, lebar)
+            y = (indeks * 83 + 17) % max(1, tinggi)
+            radius = 1 if indeks % 4 else 2
+            warna = [self.c["blue"], self.c["white"], self.c["muted"]][indeks % 3]
             canvas.create_oval(
                 x - radius,
                 y - radius,
                 x + radius,
                 y + radius,
-                fill=color,
+                fill=warna,
                 outline=""
             )
 
-    def draw_hero(self, event=None):
+    def gambar_hero(self, event=None):
         canvas = self.hero_canvas
-
-        if canvas is None:
+        if canvas is None or not canvas.winfo_exists():
             return
 
-        width = max(canvas.winfo_width(), 700)
-        height = max(canvas.winfo_height(), 260)
-
+        lebar = max(canvas.winfo_width(), 700)
+        tinggi = max(canvas.winfo_height(), 250)
         canvas.delete("all")
-
-        canvas.create_rectangle(
-            0, 0, width, height,
-            fill="#10182C",
-            outline=""
-        )
-
-        self.draw_stars(canvas, width, height, 100)
+        canvas.create_rectangle(0, 0, lebar, tinggi, fill="#10182C", outline="")
+        self.gambar_bintang(canvas, lebar, tinggi, 100)
 
         canvas.create_oval(
-            width * 0.56,
-            height * 0.12,
-            width * 1.05,
-            height * 1.28,
-            fill="#172B55",
-            outline=""
+            lebar * 0.56, tinggi * 0.10,
+            lebar * 1.05, tinggi * 1.28,
+            fill="#172B55", outline=""
         )
-
         canvas.create_oval(
-            width * 0.61,
-            height * 0.20,
-            width * 1.00,
-            height * 1.16,
-            fill="#263A72",
-            outline=""
+            lebar * 0.61, tinggi * 0.19,
+            lebar * 1.00, tinggi * 1.16,
+            fill="#263A72", outline=""
         )
-
         canvas.create_oval(
-            width * 0.67,
-            height * 0.27,
-            width * 0.94,
-            height * 0.93,
-            fill="#394D94",
-            outline=""
+            lebar * 0.67, tinggi * 0.27,
+            lebar * 0.94, tinggi * 0.93,
+            fill="#394D94", outline=""
         )
-
         canvas.create_oval(
-            width * 0.70,
-            height * 0.28,
-            width * 0.81,
-            height * 0.49,
-            fill="#5364A8",
-            outline=""
+            lebar * 0.70, tinggi * 0.28,
+            lebar * 0.81, tinggi * 0.49,
+            fill="#5364A8", outline=""
         )
-
         canvas.create_oval(
-            width * 0.57,
-            height * 0.42,
-            width * 1.02,
-            height * 0.76,
-            outline=self.c["purple"],
-            width=3
+            lebar * 0.57, tinggi * 0.42,
+            lebar * 1.02, tinggi * 0.76,
+            outline=self.c["purple"], width=3
         )
-
         canvas.create_oval(
-            width * 0.54,
-            height * 0.38,
-            width * 1.05,
-            height * 0.80,
-            outline=self.c["blue"],
-            width=1
+            lebar * 0.54, tinggi * 0.38,
+            lebar * 1.05, tinggi * 0.80,
+            outline=self.c["blue"], width=1
         )
-
         canvas.create_oval(
-            width * 0.06,
-            height * 0.80,
-            width * 0.25,
-            height * 1.22,
-            fill="#202B57",
-            outline=""
+            lebar * 0.06, tinggi * 0.80,
+            lebar * 0.25, tinggi * 1.22,
+            fill="#202B57", outline=""
         )
 
         canvas.create_text(
-            35,
-            38,
-            text="NEW MISSION AVAILABLE",
+            35, 36,
+            text="MISI BARU TERSEDIA",
             fill=self.c["gold"],
             font=("Segoe UI", 9, "bold"),
             anchor="w"
         )
-
         canvas.create_text(
-            35,
-            85,
-            text="EXPLORE THE",
+            35, 81,
+            text="JELAJAHI SEMESTA",
             fill=self.c["white"],
             font=("Segoe UI", 27, "bold"),
             anchor="w"
         )
-
         canvas.create_text(
-            35,
-            124,
-            text="UNIVERSE OF PYTHON",
+            35, 120,
+            text="PYTHON",
             fill=self.c["blue"],
             font=("Segoe UI", 27, "bold"),
             anchor="w"
         )
-
         canvas.create_text(
-            37,
-            166,
-            text="Code your way through the galaxy.",
+            37, 161,
+            text="Racik kode, taklukkan tantangan, dan jelajahi galaksi pemrograman.",
             fill=self.c["muted"],
             font=("Segoe UI", 10),
             anchor="w"
         )
-
         canvas.create_text(
-            37,
-            185,
-            text="Complete missions. Become a legendary coder.",
+            37, 181,
+            text="Buktikan kemampuanmu dan jadilah penjelajah kode terbaik.",
             fill=self.c["muted"],
             font=("Segoe UI", 10),
             anchor="w"
         )
-
         canvas.create_window(
             112,
-            height - 39,
+            tinggi - 37,
             window=self.hero_start_button,
             width=190,
             height=38
         )
-
         canvas.create_text(
-            width - 25,
-            height - 18,
-            text="SECTOR 07  /  GALAXY FRONTIER",
+            lebar - 25,
+            tinggi - 17,
+            text="SEKTOR 07  /  PERBATASAN GALAKSI",
             fill=self.c["muted"],
             font=("Consolas", 8),
             anchor="e"
@@ -525,12 +404,12 @@ class ProgrammingChallengeApp:
         self.game_active = False
         self.submitting = False
         self.stop_timer()
+        self.stop_transition()
         self.clear_screen()
 
         main = self.frame(self.root)
         main.pack(fill="both", expand=True)
-
-        self.create_sidebar(main, "dashboard")
+        self.buat_sidebar(main, "beranda")
 
         content = self.frame(main)
         content.pack(
@@ -538,26 +417,24 @@ class ProgrammingChallengeApp:
             fill="both",
             expand=True,
             padx=28,
-            pady=20
+            pady=18
         )
 
         topbar = self.frame(content)
-        topbar.pack(fill="x", pady=(0, 14))
-
+        topbar.pack(fill="x", pady=(0, 12))
         heading = self.frame(topbar)
         heading.pack(side="left")
 
         self.label(
             heading,
-            "MISSION CONTROL / COMMAND CENTER",
+            "PUSAT MISI / PUSAT KENDALI",
             8,
             self.c["muted"],
             "bold"
         ).pack(anchor="w")
-
         self.label(
             heading,
-            "Welcome, Explorer",
+            "Selamat Datang, Penjelajah",
             22,
             self.c["white"],
             "bold"
@@ -565,18 +442,16 @@ class ProgrammingChallengeApp:
 
         right_top = self.frame(topbar)
         right_top.pack(side="right")
-
         self.label(
             right_top,
-            "● GALAXY ONLINE",
+            "● GALAKSI TERHUBUNG",
             9,
             self.c["green"],
             "bold"
-        ).pack(side="left", padx=(0, 18))
-
+        ).pack(side="left", padx=(0, 16))
         self.button(
             right_top,
-            "FULLSCREEN",
+            "LAYAR PENUH",
             self.toggle_fullscreen,
             self.c["panel2"],
             self.c["white"],
@@ -584,85 +459,73 @@ class ProgrammingChallengeApp:
         ).pack(side="right")
 
         hero_container = self.frame(content, self.c["panel"])
-        hero_container.pack(fill="x", pady=(0, 14))
-
+        hero_container.pack(fill="x", pady=(0, 13))
         self.hero_canvas = tk.Canvas(
             hero_container,
-            height=260,
+            height=250,
             bg=self.c["sidebar"],
             highlightthickness=0
         )
         self.hero_canvas.pack(fill="x", expand=True)
-
         self.hero_start_button = self.button(
             self.hero_canvas,
-            "START MISSION  →",
+            "MULAI MISI  →",
             self.show_start_dialog,
             self.c["purple"],
             self.c["white"],
             pady=8
         )
-
-        self.hero_canvas.bind(
-            "<Configure>",
-            self.draw_hero
-        )
+        self.hero_canvas.bind("<Configure>", self.gambar_hero)
 
         selector_header = self.frame(content)
         selector_header.pack(fill="x", pady=(0, 8))
-
         self.label(
             selector_header,
-            "SELECT YOUR DESTINATION",
+            "PILIH TUJUANMU",
             10,
             self.c["white"],
             "bold"
         ).pack(side="left")
-
         self.label(
             selector_header,
-            "THREE WORLDS  /  THREE CHALLENGES",
+            "TIGA DUNIA  /  TIGA TANTANGAN",
             8,
             self.c["muted"],
             "bold"
         ).pack(side="right")
 
         destinations = self.frame(content)
-        destinations.pack(fill="x", pady=(0, 13))
-
+        destinations.pack(fill="x", pady=(0, 12))
         self.create_planet_card(
             destinations,
-            "NOOB",
+            "noob",
             "PLANET NOVA",
-            "BEGINNER",
-            "Explore Python fundamentals and basic logic.",
+            "PEMULA",
+            "Pelajari dasar Python dan logika pemrograman.",
             "#51D6A0",
             "N"
         )
-
         self.create_planet_card(
             destinations,
-            "PRO",
+            "pro",
             "PLANET ORION",
-            "INTERMEDIATE",
-            "Navigate syntax, loops, and logic challenges.",
+            "MENENGAH",
+            "Tantang pemahaman sintaks, perulangan, dan logika.",
             "#38BDF8",
             "O"
         )
-
         self.create_planet_card(
             destinations,
-            "HACKER",
+            "hacker",
             "PLANET ABYSS",
-            "ADVANCED",
-            "Solve algorithms and advanced coding missions.",
+            "LANJUTAN",
+            "Selesaikan algoritma dan tantangan fungsi Python.",
             "#A78BFA",
             "A"
         )
 
         bottom = self.frame(content)
         bottom.pack(fill="both", expand=True)
-
         self.create_mission_info(bottom)
         self.create_player_status(bottom)
 
@@ -676,15 +539,13 @@ class ProgrammingChallengeApp:
         color,
         symbol
     ):
-        selected = self.selected_level == level.lower()
-
+        selected = self.selected_level == level
+        background = self.c["panel2"] if selected else self.c["panel"]
         card = self.frame(
             parent,
-            self.c["panel2"] if selected else self.c["panel"],
+            background,
             highlightthickness=1,
-            highlightbackground=(
-                color if selected else self.c["border"]
-            )
+            highlightbackground=color if selected else self.c["border"]
         )
         card.pack(
             side="left",
@@ -693,68 +554,42 @@ class ProgrammingChallengeApp:
             padx=(0, 11)
         )
 
-        top = self.frame(card, card.cget("bg"))
-        top.pack(fill="x", padx=15, pady=(10, 3))
-
+        top = self.frame(card, background)
+        top.pack(fill="x", padx=15, pady=(9, 2))
         planet_canvas = tk.Canvas(
             top,
             width=48,
             height=48,
-            bg=card.cget("bg"),
+            bg=background,
             highlightthickness=0
         )
         planet_canvas.pack(side="left")
-
-        planet_canvas.create_oval(
-            4, 4, 44, 44,
-            outline=color,
-            width=2
-        )
-        planet_canvas.create_oval(
-            9, 9, 39, 39,
-            fill=color,
-            outline=""
-        )
-        planet_canvas.create_oval(
-            15, 13, 24, 22,
-            fill="#FFFFFF",
-            outline=""
-        )
+        planet_canvas.create_oval(4, 4, 44, 44, outline=color, width=2)
+        planet_canvas.create_oval(9, 9, 39, 39, fill=color, outline="")
+        planet_canvas.create_oval(15, 13, 24, 22, fill="#FFFFFF", outline="")
         planet_canvas.create_text(
-            24,
-            29,
+            24, 29,
             text=symbol,
             fill="#10182C",
             font=("Segoe UI", 12, "bold")
         )
 
-        planet_text = self.frame(top, card.cget("bg"))
+        planet_text = self.frame(top, background)
         planet_text.pack(side="left", padx=10)
-
+        self.label(planet_text, planet, 8, color, "bold").pack(anchor="w")
         self.label(
             planet_text,
-            planet,
-            8,
-            color,
-            "bold"
-        ).pack(anchor="w")
-
-        self.label(
-            planet_text,
-            level,
+            level.upper(),
             16,
             self.c["white"],
             "bold"
         ).pack(anchor="w", pady=(3, 0))
 
-        self.label(
-            card,
-            difficulty,
-            7,
-            color,
-            "bold"
-        ).pack(anchor="w", padx=16, pady=(3, 4))
-
+        self.label(card, difficulty, 7, color, "bold").pack(
+            anchor="w",
+            padx=16,
+            pady=(2, 4)
+        )
         self.label(
             card,
             description,
@@ -764,33 +599,34 @@ class ProgrammingChallengeApp:
             justify="left"
         ).pack(anchor="w", padx=16, pady=(0, 7))
 
-        selected_text = (
-            "SELECTED  ✓"
-            if selected
-            else "SELECT DESTINATION  →"
-        )
-
+        teks_tombol = "DIPILIH  ✓" if selected else "PILIH PLANET  →"
         self.button(
             card,
-            selected_text,
-            lambda value=level.lower(): self.select_level(value),
+            teks_tombol,
+            lambda value=level: self.select_level(value),
             color if selected else self.c["panel"],
             "#080B18" if selected else color,
             font=("Segoe UI", 8, "bold"),
             padx=10,
             pady=7
-        ).pack(anchor="w", padx=15, pady=(0, 10))
+        ).pack(anchor="w", padx=15, pady=(0, 9))
 
     def select_level(self, level):
         self.selected_level = level
         self.show_dashboard()
+
+    def load_leaderboard(self):
+        return QuizEngine().get_leaderboard(limit=0)
+
+    def total_skor_pemain(self, data):
+        return data.get("skor_dasar", 0) + data.get("speed_points", 0)
 
     def create_mission_info(self, parent):
         panel = self.frame(
             parent,
             self.c["panel"],
             padx=16,
-            pady=12
+            pady=11
         )
         panel.pack(
             side="left",
@@ -798,42 +634,26 @@ class ProgrammingChallengeApp:
             expand=True,
             padx=(0, 10)
         )
-
         self.label(
             panel,
-            "MISSION PARAMETERS",
+            "PARAMETER MISI",
             9,
             self.c["blue"],
             "bold"
-        ).pack(anchor="w", pady=(0, 9))
+        ).pack(anchor="w", pady=(0, 8))
 
-        information = [
-            ("TOTAL QUESTIONS", "05"),
-            ("MISSION DURATION", "05:00"),
-            ("STARTING LIVES", "02"),
-            ("CORRECT ANSWER", "+20 SEC"),
-            ("WRONG ANSWER", "-1 LIFE")
+        info = [
+            ("JUMLAH SOAL", "05"),
+            ("DURASI MISI", "05:00"),
+            ("NYAWA AWAL", "02"),
+            ("JAWABAN BENAR", "+20 DETIK"),
+            ("JAWABAN SALAH", "-1 NYAWA")
         ]
-
-        for title, value in information:
+        for judul, nilai in info:
             row = self.frame(panel, self.c["panel"])
             row.pack(fill="x", pady=2)
-
-            self.label(
-                row,
-                title,
-                8,
-                self.c["muted"],
-                "bold"
-            ).pack(side="left")
-
-            self.label(
-                row,
-                value,
-                8,
-                self.c["white"],
-                "bold"
-            ).pack(side="right")
+            self.label(row, judul, 8, self.c["muted"], "bold").pack(side="left")
+            self.label(row, nilai, 8, self.c["white"], "bold").pack(side="right")
 
     def create_player_status(self, parent):
         panel = self.frame(
@@ -841,93 +661,55 @@ class ProgrammingChallengeApp:
             self.c["panel"],
             width=270,
             padx=16,
-            pady=12
+            pady=11
         )
         panel.pack(side="right", fill="both")
         panel.pack_propagate(False)
-
-        self.label(
-            panel,
-            "PILOT PROFILE",
-            9,
-            self.c["blue"],
-            "bold"
-        ).pack(anchor="w", pady=(0, 9))
+        self.label(panel, "PROFIL PILOT", 9, self.c["blue"], "bold").pack(
+            anchor="w",
+            pady=(0, 8)
+        )
 
         entries = self.load_leaderboard()
-
-        player_entries = [
+        milik_pemain = [
             item for item in entries
-            if item.get(
-                "username",
-                item.get("name", "")
-            ) == self.username and self.username
+            if item.get("username", "") == self.username and self.username
         ]
+        total_skor = sum(self.total_skor_pemain(item) for item in milik_pemain)
+        jumlah_misi = len(milik_pemain)
+        peringkat = "-"
 
-        total_score = sum(
-            self.number_from_entry(item)
-            for item in player_entries
-        )
-
-        missions = len(player_entries)
-
-        ranked = sorted(
-            entries,
-            key=self.number_from_entry,
-            reverse=True
-        )
-
-        rank = "-"
-
-        if player_entries:
-            best_entry = max(
-                player_entries,
-                key=self.number_from_entry
-            )
-
-            best_score = self.number_from_entry(best_entry)
-
-            for index, item in enumerate(ranked, start=1):
+        if milik_pemain:
+            skor_terbaik = max(self.total_skor_pemain(item) for item in milik_pemain)
+            for nomor, item in enumerate(entries, start=1):
                 if (
-                    self.number_from_entry(item) == best_score
-                    and item.get(
-                        "username",
-                        item.get("name", "")
-                    ) == self.username
+                    item.get("username", "") == self.username
+                    and self.total_skor_pemain(item) == skor_terbaik
                 ):
-                    rank = f"#{index}"
+                    peringkat = f"#{nomor}"
                     break
 
-        profile_data = [
-            ("USERNAME", self.username or "GUEST PILOT"),
-            ("CURRENT RANK", rank),
-            ("TOTAL SCORE", str(total_score)),
-            ("MISSIONS COMPLETED", str(missions))
+        profil = [
+            ("NAMA PENGGUNA", self.username or "PILOT TAMU"),
+            ("PERINGKAT", peringkat),
+            ("TOTAL SKOR", str(total_skor)),
+            ("MISI SELESAI", str(jumlah_misi))
         ]
-
-        for title, value in profile_data:
+        for judul, nilai in profil:
             row = self.frame(panel, self.c["panel"])
             row.pack(fill="x", pady=3)
-
+            self.label(row, judul, 7, self.c["muted"], "bold").pack(side="left")
             self.label(
                 row,
-                title,
-                7,
-                self.c["muted"],
-                "bold"
-            ).pack(side="left")
-
-            self.label(
-                row,
-                value,
+                nilai,
                 8,
-                self.c["gold"] if title == "CURRENT RANK" else self.c["white"],
+                self.c["gold"] if judul == "PERINGKAT" else self.c["white"],
                 "bold"
             ).pack(side="right")
 
     def show_start_dialog(self):
         dialog = tk.Toplevel(self.root)
-        dialog.title("Launch Mission")
+        dialog.title("Mulai Misi")
         dialog.geometry("470x510")
         dialog.resizable(False, False)
         dialog.configure(bg=self.c["sidebar"])
@@ -936,61 +718,47 @@ class ProgrammingChallengeApp:
 
         content = self.frame(dialog, self.c["sidebar"])
         content.pack(fill="both", expand=True, padx=28, pady=25)
-
+        self.label(content, "INISIASI MISI", 9, self.c["gold"], "bold").pack(anchor="w")
         self.label(
             content,
-            "MISSION INITIATION",
-            9,
-            self.c["gold"],
-            "bold"
-        ).pack(anchor="w")
-
-        self.label(
-            content,
-            "Prepare for launch",
-            24,
+            "Siapkan diri untuk peluncuran",
+            21,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(5, 25))
+        ).pack(anchor="w", pady=(5, 24))
 
         self.label(
             content,
-            "PILOT IDENTIFICATION",
+            "IDENTITAS PILOT",
             8,
             self.c["muted"],
             "bold"
         ).pack(anchor="w", pady=(0, 7))
-
         username_entry = self.entry(content)
         username_entry.pack(fill="x", ipady=12)
         username_entry.focus_set()
 
         self.label(
             content,
-            "MISSION DESTINATION",
+            "PILIH TUJUAN MISI",
             8,
             self.c["muted"],
             "bold"
         ).pack(anchor="w", pady=(22, 10))
 
-        selected_level = tk.StringVar(
-            value=self.selected_level
-        )
-
-        level_options = [
-            ("noob", "PLANET NOVA", self.c["green"]),
-            ("pro", "PLANET ORION", self.c["blue"]),
-            ("hacker", "PLANET ABYSS", self.c["purple"])
+        level_var = tk.StringVar(value=self.selected_level)
+        options = [
+            ("noob", "PLANET NOVA — PEMULA", self.c["green"]),
+            ("pro", "PLANET ORION — MENENGAH", self.c["blue"]),
+            ("hacker", "PLANET ABYSS — LANJUTAN", self.c["purple"])
         ]
-
-        for value, title, color in level_options:
+        for value, title, color in options:
             row = self.frame(content, self.c["panel"])
             row.pack(fill="x", pady=4)
-
             tk.Radiobutton(
                 row,
                 text=title,
-                variable=selected_level,
+                variable=level_var,
                 value=value,
                 bg=self.c["panel"],
                 fg=color,
@@ -1005,280 +773,139 @@ class ProgrammingChallengeApp:
 
         def launch():
             username = username_entry.get().strip()
-
             if not username:
                 messagebox.showwarning(
-                    "Pilot Identification",
-                    "Please enter your username.",
+                    "Identitas Pilot",
+                    "Masukkan nama pengguna terlebih dahulu.",
                     parent=dialog
                 )
                 return
-
             if len(username) > 20:
                 messagebox.showwarning(
-                    "Pilot Identification",
-                    "Username must be 20 characters or less.",
+                    "Identitas Pilot",
+                    "Nama pengguna maksimal 20 karakter.",
                     parent=dialog
                 )
                 return
 
             self.username = username
-            self.level = selected_level.get()
+            self.level = level_var.get()
             self.selected_level = self.level
-
             dialog.destroy()
             self.start_game()
 
         self.button(
             content,
-            "INITIATE LAUNCH  →",
+            "MULAI MISI  →",
             launch,
             self.c["purple"],
             self.c["white"]
         ).pack(fill="x", pady=(20, 0))
 
-    def load_questions(self):
-        with open(
-            self.questions_path,
-            "r",
-            encoding="utf-8"
-        ) as file:
-            data = json.load(file)
-
-        level_questions = data.get(self.level)
-
-        if not isinstance(level_questions, list):
-            raise ValueError(
-                f"Questions for {self.level.upper()} were not found."
-            )
-
-        if len(level_questions) < self.total_questions:
-            raise ValueError(
-                f"Level {self.level.upper()} requires at least "
-                f"{self.total_questions} questions."
-            )
-
-        selected = random.sample(
-            level_questions,
-            self.total_questions
-        )
-
-        if not all(
-            isinstance(question, dict)
-            for question in selected
-        ):
-            raise ValueError("Invalid question data.")
-
-        return selected
-
     def start_game(self):
         self.stop_timer()
+        self.stop_transition()
+        self.engine = QuizEngine()
 
         self.remaining_time = 300
         self.lives = 2
         self.score = 0
         self.speed_points = 0
         self.correct_answers = 0
-        self.question_index = 0
+        self.streak = 0
         self.question_number = 1
         self.submitting = False
         self.result_saved = False
-        self.backend_mode = False
-
-        self.engine = QuizEngine()
 
         try:
-            self.questions = self.load_questions()
-        except (FileNotFoundError, json.JSONDecodeError, ValueError) as error:
+            soal_pertama = self.engine.start_game(
+                self.username,
+                self.level
+            )
+        except (FileNotFoundError, ValueError) as error:
+            messagebox.showerror("Gagal Memulai Misi", str(error))
+            self.show_dashboard()
+            return
+
+        if not self.engine.soal_terpilih or not soal_pertama:
             messagebox.showerror(
-                "Mission Error",
-                str(error)
+                "Soal Tidak Tersedia",
+                f"Belum ada soal untuk level {self.level.upper()}."
             )
             self.show_dashboard()
             return
 
-        result = self.engine.start_game(
-            self.username,
-            self.level
-        )
-
-        backend_question = self.extract_question(result)
-
-        if backend_question is None:
-            backend_question = self.get_engine_question()
-
-        if backend_question is not None:
-            self.current_question = backend_question
-            self.backend_mode = True
-        else:
-            self.current_question = self.questions[0]
-            self.backend_mode = False
-
-        self.remaining_time = self.read_number(
-            result,
-            ["time_left", "sisa_waktu"],
-            300
-        )
-
-        self.lives = self.read_number(
-            result,
-            ["lives", "nyawa"],
-            2
-        )
-
-        self.score = self.read_number(
-            result,
-            ["score_dasar", "skor_dasar"],
-            0
-        )
-
+        self.total_questions = len(self.engine.soal_terpilih)
+        self.current_question = soal_pertama
+        self.sync_engine_state()
         self.game_active = True
         self.question_start_time = time.monotonic()
-
         self.show_quiz_page()
         self.schedule_timer()
 
-    def read_number(self, data, keys, default=None):
-        if isinstance(data, dict):
-            for key in keys:
-                value = data.get(key)
-
-                if isinstance(value, (int, float)):
-                    return value
-
-        return default
-
-    def extract_question(self, data):
-        if not isinstance(data, dict):
-            return None
-
-        for key in [
-            "question",
-            "current_question",
-            "next_question",
-            "question_data",
-            "soal",
-            "current_soal"
-        ]:
-            value = data.get(key)
-
-            if isinstance(value, dict):
-                return value
-
-        question_keys = [
-            "question_text",
-            "prompt",
-            "starter_code",
-            "options",
-            "test_cases"
-        ]
-
-        if any(key in data for key in question_keys):
-            return data
-
-        return None
-
-    def get_engine_question(self):
+    def sync_engine_state(self):
         if self.engine is None:
-            return None
+            return
+        self.remaining_time = max(0, self.engine.sisa_waktu)
+        self.lives = max(0, self.engine.nyawa)
+        self.score = self.engine.skor_dasar
+        self.speed_points = self.engine.speed_points
+        self.correct_answers = self.engine.benar_count
+        self.streak = self.engine.streak
 
-        for attribute in [
-            "current_question",
-            "question",
-            "soal_sekarang"
-        ]:
-            value = getattr(
-                self.engine,
-                attribute,
-                None
-            )
-
-            if isinstance(value, dict):
-                return value
-
-        selected = getattr(
-            self.engine,
-            "soal_terpilih",
-            None
-        )
-
-        index = getattr(
-            self.engine,
-            "index_soal",
-            None
-        )
-
-        if isinstance(selected, list) and selected:
-            if isinstance(index, int):
-                if 0 <= index < len(selected):
-                    if isinstance(selected[index], dict):
-                        return selected[index]
-
-                if 1 <= index <= len(selected):
-                    if isinstance(selected[index - 1], dict):
-                        return selected[index - 1]
-
-        return None
-
-    def question_text(self):
-        for key in [
-            "question",
-            "question_text",
-            "prompt",
-            "soal",
-            "description"
-        ]:
-            value = self.current_question.get(key)
-
-            if isinstance(value, str) and value.strip():
-                return value
-
-        return "Complete the Python programming challenge."
+    def format_waktu(self, detik):
+        detik = max(0, int(detik))
+        menit = detik // 60
+        sisa_detik = detik % 60
+        return f"{menit:02d}:{sisa_detik:02d}"
 
     def show_quiz_page(self):
         self.clear_screen()
+        self.option_buttons = []
+        self.answer_editor = None
+        self.output_widget = None
+        self.feedback_label = None
+        self.submit_button = None
+        self.test_button = None
+        self.hint_button = None
 
         outer = self.frame(self.root)
         outer.pack(fill="both", expand=True)
 
-        header = self.frame(
-            outer,
-            self.c["sidebar"],
-            height=72
-        )
+        header = self.frame(outer, self.c["sidebar"], height=72)
         header.pack(fill="x")
         header.pack_propagate(False)
 
         brand = self.frame(header, self.c["sidebar"])
         brand.pack(side="left", padx=24)
-
+        self.label(brand, "PYCHALLENGE", 15, self.c["white"], "bold").pack(
+            anchor="w",
+            pady=(12, 0)
+        )
         self.label(
             brand,
-            "PYCHALLENGE",
-            15,
-            self.c["white"],
-            "bold"
-        ).pack(anchor="w", pady=(13, 0))
-
-        self.label(
-            brand,
-            "COSMIC FRONTIER / MISSION ARENA",
+            "PERBATASAN KOSMIK / ARENA MISI",
             7,
             self.c["blue"],
             "bold"
         ).pack(anchor="w")
 
+        nama_level = {
+            "noob": "MISI PEMULA",
+            "pro": "MISI MENENGAH",
+            "hacker": "MISI LANJUTAN"
+        }.get(self.level, self.level.upper())
         self.label(
             header,
-            self.level.upper() + " MISSION",
+            nama_level,
             9,
             self.c["gold"],
             "bold"
-        ).pack(side="left", padx=30)
+        ).pack(side="left", padx=28)
 
         self.timer_label = self.label(
             header,
-            "05:00",
+            self.format_waktu(self.remaining_time),
             16,
             self.c["green"],
             "bold"
@@ -1296,7 +923,7 @@ class ProgrammingChallengeApp:
 
         self.score_label = self.label(
             header,
-            "SCORE  0",
+            "SKOR  0",
             9,
             self.c["white"],
             "bold"
@@ -1304,49 +931,34 @@ class ProgrammingChallengeApp:
         self.score_label.pack(side="right", padx=18)
 
         content = self.frame(outer)
-        content.pack(
-            fill="both",
-            expand=True,
-            padx=24,
-            pady=18
-        )
+        content.pack(fill="both", expand=True, padx=22, pady=16)
 
         status = self.frame(content)
-        status.pack(fill="x", pady=(0, 12))
-
+        status.pack(fill="x", pady=(0, 10))
         self.label(
             status,
-            "MISSION IN PROGRESS",
+            "MISI SEDANG BERLANGSUNG",
             8,
             self.c["muted"],
             "bold"
         ).pack(side="left")
-
-        self.progress_label = self.label(
+        self.quiz_status_label = self.label(
             status,
-            f"QUESTION {self.question_number:02d} / {self.total_questions:02d}",
+            f"SOAL {self.question_number:02d} / {self.total_questions:02d}",
             8,
             self.c["blue"],
             "bold"
         )
-        self.progress_label.pack(side="right")
+        self.quiz_status_label.pack(side="right")
 
-        progress_bg = self.frame(
-            content,
-            self.c["panel2"],
-            height=4
-        )
-        progress_bg.pack(fill="x", pady=(0, 15))
-
-        self.progress_fill = self.frame(
-            progress_bg,
-            self.c["blue"],
-            height=4
-        )
-        self.progress_fill.place(
-            relwidth=self.question_number / self.total_questions,
+        progress_bg = self.frame(content, self.c["panel2"], height=4)
+        progress_bg.pack(fill="x", pady=(0, 14))
+        progress_fill = self.frame(progress_bg, self.c["blue"], height=4)
+        progress_fill.place(
+            relwidth=min(self.question_number / max(1, self.total_questions), 1),
             relheight=1
         )
+        self.progress_fill = progress_fill
 
         workspace = self.frame(content)
         workspace.pack(fill="both", expand=True)
@@ -1357,17 +969,12 @@ class ProgrammingChallengeApp:
             highlightthickness=1,
             highlightbackground=self.c["border"]
         )
-        left.pack(
-            side="left",
-            fill="both",
-            expand=True,
-            padx=(0, 12)
-        )
+        left.pack(side="left", fill="both", expand=True, padx=(0, 11))
 
         right = self.frame(
             workspace,
             self.c["panel"],
-            width=430,
+            width=420,
             highlightthickness=1,
             highlightbackground=self.c["border"]
         )
@@ -1377,135 +984,143 @@ class ProgrammingChallengeApp:
         self.build_question_panel(left)
         self.build_answer_panel(right)
 
-        footer = self.frame(
-            outer,
-            self.c["sidebar"],
-            height=65
-        )
+        footer = self.frame(outer, self.c["sidebar"], height=64)
         footer.pack(side="bottom", fill="x")
         footer.pack_propagate(False)
 
         self.label(
             footer,
-            "CTRL + ENTER  /  SUBMIT ANSWER",
+            "CTRL + ENTER  /  KIRIM JAWABAN",
             8,
             self.c["muted"],
             "bold"
-        ).pack(side="left", padx=24, pady=22)
+        ).pack(side="left", padx=23, pady=21)
 
         self.button(
             footer,
-            "EXIT MISSION",
+            "KELUAR MISI",
             self.confirm_exit,
             self.c["panel2"],
             self.c["white"],
-            pady=9
-        ).pack(side="right", padx=(8, 22), pady=10)
+            pady=8
+        ).pack(side="left", padx=10, pady=9)
 
-        self.submit_button = self.button(
-            footer,
-            "SUBMIT ANSWER  →",
-            self.submit_answer,
-            self.c["purple"],
-            self.c["white"],
-            width=19,
-            pady=9
-        )
-        self.submit_button.pack(side="right", pady=10)
+        if self.level != "noob":
+            self.submit_button = self.button(
+                footer,
+                "KIRIM JAWABAN  →",
+                self.submit_answer,
+                self.c["purple"],
+                self.c["white"],
+                pady=8
+            )
+            self.submit_button.pack(side="right", padx=(8, 20), pady=9)
+
+            self.hint_button = self.button(
+                footer,
+                "PETUNJUK",
+                self.use_hint,
+                self.c["panel2"],
+                self.c["gold"],
+                pady=8
+            )
+            self.hint_button.pack(side="right", padx=4, pady=9)
+
+            self.test_button = self.button(
+                footer,
+                "UJI KODE",
+                self.test_run_code,
+                self.c["panel2"],
+                self.c["blue"],
+                pady=8
+            )
+            self.test_button.pack(side="right", padx=4, pady=9)
+        else:
+            self.label(
+                footer,
+                "PILIH SALAH SATU JAWABAN — JAWABAN AKAN TERKIRIM OTOMATIS",
+                8,
+                self.c["blue"],
+                "bold"
+            ).pack(side="right", padx=22, pady=21)
 
         self.update_status()
 
     def build_question_panel(self, parent):
         self.label(
             parent,
-            "TRANSMISSION / PROBLEM STATEMENT",
+            "PESAN MASUK / DESKRIPSI SOAL",
             8,
             self.c["blue"],
             "bold"
-        ).pack(anchor="w", padx=23, pady=(22, 12))
+        ).pack(anchor="w", padx=22, pady=(22, 12))
 
         self.label(
             parent,
-            self.question_text(),
+            self.current_question.get("question", "Selesaikan tantangan Python berikut."),
             16,
             self.c["white"],
             "bold",
-            wraplength=560,
+            wraplength=570,
             justify="left"
-        ).pack(anchor="w", padx=23, pady=(0, 15))
+        ).pack(anchor="w", padx=22, pady=(0, 14))
 
-        extra = self.current_question.get(
-            "instruction",
-            self.current_question.get("description", "")
-        )
-
-        if extra and extra != self.question_text():
+        if self.level == "hacker":
+            function_name = self.current_question.get("function_name", "")
+            cases = self.current_question.get("test_cases", [])
+            meta = self.frame(parent, self.c["panel"])
+            meta.pack(anchor="w", padx=22, pady=(4, 10))
             self.label(
-                parent,
-                str(extra),
-                10,
-                self.c["muted"],
-                wraplength=560,
-                justify="left"
-            ).pack(anchor="w", padx=23, pady=(0, 14))
-
-        code = self.current_question.get(
-            "code",
-            self.current_question.get("example_code", "")
-        )
-
-        if code:
+                meta,
+                f"NAMA FUNGSI: {function_name}",
+                9,
+                self.c["gold"],
+                "bold"
+            ).pack(side="left", padx=(0, 16))
             self.label(
-                parent,
-                "CODE REFERENCE",
-                8,
+                meta,
+                f"JUMLAH PENGUJIAN: {len(cases)}",
+                9,
                 self.c["muted"],
                 "bold"
-            ).pack(anchor="w", padx=23, pady=(12, 8))
+            ).pack(side="left")
 
-            code_box = tk.Text(
-                parent,
-                height=8,
-                bg=self.c["panel3"],
-                fg=self.c["blue"],
-                font=("Consolas", 10),
-                relief="flat",
-                bd=0,
-                padx=15,
-                pady=13,
-                wrap="none"
-            )
-            code_box.pack(fill="x", padx=23)
-            code_box.insert("1.0", str(code))
-            code_box.configure(state="disabled")
+        if self.level == "noob":
+            instruksi = "Pilih jawaban yang menurutmu paling tepat pada panel sebelah kanan."
+        elif self.level == "pro":
+            instruksi = "Perbaiki kode awal sampai hasil keluaran sesuai dengan target soal."
+        else:
+            instruksi = "Lengkapi fungsi dan pastikan setiap pengujian menghasilkan nilai yang benar."
 
-        instruction = (
-            "SELECT AN ANSWER IN THE MISSION PANEL."
-            if self.level == "noob"
-            else "WRITE YOUR SOLUTION IN THE CODE EDITOR."
-        )
-
+        info = self.frame(parent, self.c["panel2"], padx=15, pady=13)
+        info.pack(fill="x", padx=22, pady=(12, 0))
         self.label(
-            parent,
-            instruction,
+            info,
+            "ARAHAN MISI",
             8,
-            self.c["muted"],
+            self.c["gold"],
             "bold"
-        ).pack(anchor="w", padx=23, pady=(25, 10))
-
-        footer = self.frame(parent, self.c["panel"])
-        footer.pack(side="bottom", fill="x", padx=23, pady=18)
-
+        ).pack(anchor="w", pady=(0, 5))
         self.label(
-            footer,
-            f"DESTINATION: {self.level.upper()}",
+            info,
+            instruksi,
+            9,
+            self.c["muted"],
+            wraplength=530,
+            justify="left"
+        ).pack(anchor="w")
+
+        bottom = self.frame(parent, self.c["panel"])
+        bottom.pack(side="bottom", fill="x", padx=22, pady=18)
+        self.label(
+            bottom,
+            f"TUJUAN: {self.level.upper()}",
             8,
             self.c["muted"],
             "bold"
         ).pack(side="left")
-
         self.label(
-            footer,
+            bottom,
             f"PILOT: {self.username}",
             8,
             self.c["muted"],
@@ -1514,128 +1129,138 @@ class ProgrammingChallengeApp:
 
     def build_answer_panel(self, parent):
         top = self.frame(parent, self.c["panel"])
-        top.pack(fill="x", padx=18, pady=(18, 12))
-
+        top.pack(fill="x", padx=17, pady=(17, 10))
         self.label(
             top,
-            "MISSION RESPONSE",
+            "RUANG JAWABAN",
             10,
             self.c["white"],
             "bold"
         ).pack(anchor="w")
 
-        self.label(
-            top,
-            "Submit your solution",
-            8,
-            self.c["muted"]
-        ).pack(anchor="w", pady=(3, 0))
+        subjudul = {
+            "noob": "Pilih satu jawaban",
+            "pro": "Tulis dan uji kode Python-mu",
+            "hacker": "Lengkapi fungsi Python-mu"
+        }.get(self.level, "Jawaban pemain")
+        self.label(top, subjudul, 8, self.c["muted"]).pack(anchor="w", pady=(3, 0))
 
-        answer_area = self.frame(parent, self.c["panel"])
-        answer_area.pack(
+        area_jawaban = self.frame(parent, self.c["panel"])
+        area_jawaban.pack(
             fill="both",
             expand=True,
-            padx=18,
-            pady=(0, 12)
+            padx=17,
+            pady=(0, 10)
         )
-
-        self.answer_editor = None
 
         if self.level == "noob":
-            self.build_multiple_choice(answer_area)
+            self.build_multiple_choice(area_jawaban)
+            self.feedback_label = self.label(
+                parent,
+                "Pilih salah satu jawaban untuk mengirim secara otomatis.",
+                9,
+                self.c["muted"],
+                wraplength=365,
+                justify="left"
+            )
+            self.feedback_label.pack(
+                fill="x",
+                padx=20,
+                pady=(0, 18),
+                anchor="w"
+            )
         else:
-            self.build_code_editor(answer_area)
+            self.build_code_editor(area_jawaban)
+            console_header = self.frame(parent, self.c["panel"])
+            console_header.pack(fill="x", padx=17, pady=(0, 6))
+            self.label(
+                console_header,
+                "KONSOL HASIL",
+                8,
+                self.c["blue"],
+                "bold"
+            ).pack(side="left")
+            self.label(
+                console_header,
+                "KELUARAN SISTEM",
+                7,
+                self.c["muted"]
+            ).pack(side="right")
 
-        console_header = self.frame(parent, self.c["panel"])
-        console_header.pack(fill="x", padx=18, pady=(0, 7))
-
-        self.label(
-            console_header,
-            "MISSION CONSOLE",
-            8,
-            self.c["blue"],
-            "bold"
-        ).pack(side="left")
-
-        self.label(
-            console_header,
-            "SYSTEM OUTPUT",
-            7,
-            self.c["muted"]
-        ).pack(side="right")
-
-        self.output_widget = tk.Text(
-            parent,
-            height=5,
-            bg=self.c["panel3"],
-            fg=self.c["muted"],
-            font=("Consolas", 9),
-            relief="flat",
-            bd=0,
-            padx=12,
-            pady=10,
-            wrap="word",
-            state="disabled"
-        )
-        self.output_widget.pack(
-            fill="x",
-            padx=18,
-            pady=(0, 17)
-        )
+            console_frame = self.frame(parent, self.c["panel3"])
+            console_frame.pack(fill="x", padx=17, pady=(0, 16))
+            console_scroll = tk.Scrollbar(console_frame, orient="vertical")
+            console_scroll.pack(side="right", fill="y")
+            self.output_widget = tk.Text(
+                console_frame,
+                height=6,
+                bg=self.c["panel3"],
+                fg=self.c["muted"],
+                font=("Consolas", 9),
+                relief="flat",
+                bd=0,
+                padx=11,
+                pady=9,
+                wrap="word",
+                state="disabled",
+                yscrollcommand=console_scroll.set
+            )
+            self.output_widget.pack(side="left", fill="both", expand=True)
+            console_scroll.configure(command=self.output_widget.yview)
 
     def build_multiple_choice(self, parent):
-        options = self.current_question.get(
-            "options",
-            self.current_question.get(
-                "choices",
-                self.current_question.get("pilihan", {})
-            )
-        )
-
-        if isinstance(options, list):
-            options = {
-                chr(65 + index): value
-                for index, value in enumerate(options)
-            }
-
-        if not isinstance(options, dict) or not options:
+        options = self.current_question.get("options", [])
+        if not isinstance(options, list) or not options:
             self.label(
                 parent,
-                "Answer choices were not found.",
-                10,
+                "Pilihan jawaban tidak ditemukan pada data soal.",
+                9,
                 self.c["red"]
             ).pack(anchor="w", padx=12, pady=15)
             return
 
-        for key, value in options.items():
-            tk.Radiobutton(
+        for indeks, option_text in enumerate(options):
+            warna = self.c["blue"] if indeks == 0 else self.c["panel2"]
+            tombol = tk.Button(
                 parent,
-                text=f"{key}.   {value}",
-                variable=self.selected_answer,
-                value=str(key),
-                bg=self.c["panel"],
+                text=str(option_text),
+                command=lambda jawaban=str(option_text): self.pilih_jawaban_noob(jawaban),
+                bg=self.c["panel2"],
                 fg=self.c["white"],
-                selectcolor=self.c["panel3"],
-                activebackground=self.c["panel"],
-                activeforeground=self.c["blue"],
-                font=("Segoe UI", 10),
+                activebackground=self.c["blue"],
+                activeforeground=self.c["background"],
+                font=("Segoe UI", 10, "bold"),
                 anchor="w",
                 justify="left",
-                wraplength=350,
-                padx=12,
-                pady=12,
-                highlightthickness=0
-            ).pack(fill="x", pady=4)
+                wraplength=340,
+                padx=16,
+                pady=15,
+                relief="flat",
+                bd=0,
+                cursor="hand2"
+            )
+            tombol.pack(fill="x", padx=8, pady=5)
+            tombol.bind(
+                "<Enter>",
+                lambda event, w=tombol: w.configure(bg="#2B3C60")
+            )
+            tombol.bind(
+                "<Leave>",
+                lambda event, w=tombol: w.configure(bg=self.c["panel2"])
+            )
+            self.option_buttons.append(tombol)
+
+    def pilih_jawaban_noob(self, jawaban):
+        if not self.game_active or self.submitting:
+            return
+        self.selected_answer.set(jawaban)
+        self.submit_answer()
 
     def build_code_editor(self, parent):
-        starter_code = self.current_question.get(
-            "starter_code",
-            self.current_question.get("code", "")
-        )
-
+        starter_code = self.current_question.get("starter_code", "")
         self.label(
             parent,
-            "PYTHON 3 / CODE EDITOR",
+            "EDITOR PYTHON 3",
             8,
             self.c["blue"],
             "bold"
@@ -1645,15 +1270,14 @@ class ProgrammingChallengeApp:
         editor_frame.pack(
             fill="both",
             expand=True,
-            padx=10,
-            pady=(0, 10)
+            padx=9,
+            pady=(0, 9)
         )
 
-        editor_scroll = tk.Scrollbar(
-            editor_frame,
-            orient="vertical"
-        )
-        editor_scroll.pack(side="right", fill="y")
+        vertical = tk.Scrollbar(editor_frame, orient="vertical")
+        horizontal = tk.Scrollbar(editor_frame, orient="horizontal")
+        vertical.pack(side="right", fill="y")
+        horizontal.pack(side="bottom", fill="x")
 
         self.answer_editor = tk.Text(
             editor_frame,
@@ -1669,510 +1293,222 @@ class ProgrammingChallengeApp:
             pady=12,
             wrap="none",
             undo=True,
-            yscrollcommand=editor_scroll.set
+            yscrollcommand=vertical.set,
+            xscrollcommand=horizontal.set
         )
-        self.answer_editor.pack(
-            side="left",
-            fill="both",
-            expand=True
-        )
-
-        editor_scroll.configure(
-            command=self.answer_editor.yview
-        )
-
-        self.answer_editor.insert(
-            "1.0",
-            str(starter_code)
-        )
-
+        self.answer_editor.pack(side="left", fill="both", expand=True)
+        vertical.configure(command=self.answer_editor.yview)
+        horizontal.configure(command=self.answer_editor.xview)
+        self.answer_editor.insert("1.0", starter_code)
         self.answer_editor.focus_set()
 
     def update_status(self):
-        minutes = max(0, int(self.remaining_time)) // 60
-        seconds = max(0, int(self.remaining_time)) % 60
-
-        if hasattr(self, "timer_label"):
+        if hasattr(self, "timer_label") and self.timer_label.winfo_exists():
             self.timer_label.configure(
-                text=f"{minutes:02d}:{seconds:02d}",
-                fg=(
-                    self.c["red"]
-                    if self.remaining_time <= 30
-                    else self.c["green"]
-                )
+                text=self.format_waktu(self.remaining_time),
+                fg=self.c["red"] if self.remaining_time <= 30 else self.c["green"]
             )
-
-        if hasattr(self, "lives_label"):
-            self.lives_label.configure(
-                text="♥  " * max(0, int(self.lives))
+        if hasattr(self, "lives_label") and self.lives_label.winfo_exists():
+            self.lives_label.configure(text="♥  " * max(0, int(self.lives)))
+        if hasattr(self, "score_label") and self.score_label.winfo_exists():
+            self.score_label.configure(text=f"SKOR  {self.score + self.speed_points}")
+        if self.quiz_status_label is not None and self.quiz_status_label.winfo_exists():
+            self.quiz_status_label.configure(
+                text=f"SOAL {self.question_number:02d} / {self.total_questions:02d}"
             )
-
-        if hasattr(self, "score_label"):
-            self.score_label.configure(
-                text=f"SCORE  {self.score + self.speed_points}"
-            )
-
-        if hasattr(self, "progress_label"):
-            self.progress_label.configure(
-                text=(
-                    f"QUESTION {self.question_number:02d} / "
-                    f"{self.total_questions:02d}"
-                )
-            )
-
-        if hasattr(self, "progress_fill"):
+        if hasattr(self, "progress_fill") and self.progress_fill.winfo_exists():
             self.progress_fill.place(
-                relwidth=min(
-                    self.question_number / self.total_questions,
-                    1
-                ),
+                relwidth=min(self.question_number / max(1, self.total_questions), 1),
                 relheight=1
             )
 
     def schedule_timer(self):
         if self.game_active and self.timer_job is None:
-            self.timer_job = self.root.after(
-                1000,
-                self.timer_tick
-            )
+            self.timer_job = self.root.after(1000, self.timer_tick)
 
     def timer_tick(self):
         self.timer_job = None
-
         if not self.game_active:
             return
 
-        self.remaining_time = max(
-            0,
-            self.remaining_time - 1
-        )
+        if self.engine is not None:
+            self.engine.sisa_waktu = max(0, self.engine.sisa_waktu - 1)
+            self.sync_engine_state()
 
         self.update_status()
-
         if self.remaining_time <= 0:
             self.finish_game()
             return
-
         self.schedule_timer()
 
-    def get_user_answer(self):
+    def ambil_jawaban(self):
         if self.level == "noob":
             return self.selected_answer.get().strip()
-
         if self.answer_editor is not None:
-            return self.answer_editor.get(
-                "1.0",
-                "end-1c"
-            ).strip()
-
+            return self.answer_editor.get("1.0", "end-1c").strip()
         return ""
+
+    def nonaktifkan_pilihan(self):
+        for tombol in self.option_buttons:
+            tombol.configure(state="disabled")
 
     def submit_answer(self):
         if not self.game_active or self.submitting:
             return
 
-        answer = self.get_user_answer()
-
-        if not answer:
+        jawaban = self.ambil_jawaban()
+        if not jawaban:
             messagebox.showwarning(
-                "Mission Response",
-                "Please select or enter your answer."
+                "Jawaban Kosong",
+                "Pilih atau tulis jawaban terlebih dahulu."
             )
             return
 
         self.submitting = True
+        self.nonaktifkan_pilihan()
 
         if self.submit_button is not None:
             self.submit_button.configure(
                 state="disabled",
-                text="PROCESSING..."
+                text="MEMERIKSA..."
             )
+        if self.test_button is not None:
+            self.test_button.configure(state="disabled")
+        if self.hint_button is not None:
+            self.hint_button.configure(state="disabled")
 
-        time_taken = max(
-            0,
+        waktu_pengerjaan = max(
+            0.0,
             time.monotonic() - self.question_start_time
         )
+        hasil = self.engine.submit_answer(jawaban, waktu_pengerjaan)
+        self.process_answer_result(hasil)
 
-        if self.backend_mode:
-            result = self.engine.submit_answer(
-                answer,
-                time_taken
-            )
+    def process_answer_result(self, hasil):
+        if not isinstance(hasil, dict):
+            hasil = {}
 
-            self.process_backend_result(
-                result,
-                time_taken
-            )
+        self.sync_engine_state()
+        benar = bool(hasil.get("is_correct", False))
+        pesan = str(hasil.get("message", "Jawaban telah diperiksa."))
+        keluaran = str(hasil.get("output", ""))
+        bonus = hasil.get("bonus_speed", 0)
+        combo = hasil.get("combo_bonus", 0)
 
+        detail = pesan
+        if benar and bonus:
+            detail += f"\nBonus kecepatan: +{bonus} poin"
+        if benar and combo:
+            detail += f"\nBonus kombo: +{combo} poin"
+        if benar and hasil.get("streak", 0) > 1:
+            detail += f"\nRentetan benar: {hasil['streak']} kali"
+        if keluaran and self.level != "noob":
+            detail += "\n\nKeluaran:\n" + keluaran
+
+        warna = self.c["green"] if benar else self.c["red"]
+
+        if self.level == "noob":
+            if self.feedback_label is not None and self.feedback_label.winfo_exists():
+                self.feedback_label.configure(
+                    text=detail,
+                    fg=warna
+                )
         else:
-            result = grade_answer(
-                self.level,
-                self.current_question,
-                answer
-            )
-
-            self.process_local_result(
-                result,
-                time_taken
-            )
-
-    def apply_score(self, is_correct, time_taken, result):
-        if not isinstance(result, dict):
-            result = {}
-
-        bonus = 0
-
-        if time_taken <= 5:
-            bonus = 10
-        elif time_taken <= 10:
-            bonus = 6
-        elif time_taken <= 20:
-            bonus = 3
-
-        multiplier = {
-            "noob": 1,
-            "pro": 3,
-            "hacker": 6
-        }.get(self.level, 1)
-
-        if is_correct:
-            self.correct_answers += 1
-
-        if self.backend_mode:
-            backend_score = self.read_number(
-                result,
-                ["score_dasar", "skor_dasar"],
-                None
-            )
-
-            backend_speed = self.read_number(
-                result,
-                ["speed_points"],
-                None
-            )
-
-            backend_bonus = self.read_number(
-                result,
-                ["bonus_speed"],
-                None
-            )
-
-            backend_time = self.read_number(
-                result,
-                ["time_left", "sisa_waktu"],
-                None
-            )
-
-            backend_lives = self.read_number(
-                result,
-                ["lives", "nyawa"],
-                None
-            )
-
-            if backend_score is not None:
-                self.score = backend_score
-            elif is_correct:
-                self.score += 20
-
-            if backend_speed is not None:
-                self.speed_points = backend_speed
-            elif backend_bonus is not None:
-                self.speed_points += backend_bonus
-            elif is_correct:
-                self.speed_points += bonus * multiplier
-
-            if backend_time is not None:
-                self.remaining_time = backend_time
-            elif is_correct:
-                self.remaining_time += 20
-
-            if backend_lives is not None:
-                self.lives = backend_lives
-            elif not is_correct:
-                self.lives -= 1
-
-        else:
-            if is_correct:
-                self.score += 20
-                self.speed_points += bonus * multiplier
-                self.remaining_time += 20
-            else:
-                self.lives -= 1
-
-        self.remaining_time = max(0, self.remaining_time)
-        self.lives = max(0, self.lives)
-
-    def process_backend_result(self, result, time_taken):
-        if not isinstance(result, dict):
-            result = {}
-
-        is_correct = result.get("is_correct")
-
-        if is_correct is None:
-            status = str(
-                result.get("status", "")
-            ).lower()
-
-            is_correct = status in [
-                "correct",
-                "benar",
-                "success"
-            ]
-
-        is_correct = bool(is_correct)
-
-        self.apply_score(
-            is_correct,
-            time_taken,
-            result
-        )
-
-        message = str(
-            result.get(
-                "message",
-                "Correct answer." if is_correct else "Incorrect answer."
-            )
-        )
-
-        output = str(result.get("output", ""))
-
-        self.display_output(
-            message + ("\n\n" + output if output else ""),
-            self.c["green"] if is_correct else self.c["red"]
-        )
+            self.tampilkan_konsol(detail, warna)
 
         self.update_status()
 
-        status = str(result.get("status", "")).lower()
-        game_over = bool(result.get("game_over", False))
-
-        if status == "game_over":
-            game_over = True
-
-        if self.lives <= 0 or self.remaining_time <= 0:
-            game_over = True
-
-        if game_over:
-            self.root.after(900, self.finish_game)
+        game_over = bool(hasil.get("game_over", False))
+        soal_berikutnya = hasil.get("next_question")
+        if game_over or not soal_berikutnya:
+            self.transition_job = self.root.after(1800, self.finish_game)
             return
 
-        next_question = self.extract_question(result)
-
-        if next_question is None:
-            next_question = self.get_engine_question()
-
-        self.question_index += 1
-
-        self.question_number = self.read_number(
-            result,
-            ["question_number"],
-            self.question_number + 1
+        jeda = 1000 if self.level == "noob" else 1800
+        self.transition_job = self.root.after(
+            jeda,
+            lambda soal=soal_berikutnya: self.advance_question(soal)
         )
 
-        if self.question_number > self.total_questions:
-            self.root.after(900, self.finish_game)
-            return
-
-        if next_question is not None:
-            self.current_question = next_question
-
-        elif self.question_index < len(self.questions):
-            self.current_question = self.questions[
-                self.question_index
-            ]
-            self.backend_mode = False
-
-        else:
-            self.root.after(900, self.finish_game)
-            return
-
-        self.root.after(900, self.show_next_question)
-
-    def process_local_result(self, result, time_taken):
-        if not isinstance(result, dict):
-            result = {}
-
-        is_correct = bool(
-            result.get("is_correct", False)
-        )
-
-        self.apply_score(
-            is_correct,
-            time_taken,
-            result
-        )
-
-        message = str(
-            result.get(
-                "message",
-                "Correct answer." if is_correct else "Incorrect answer."
-            )
-        )
-
-        output = str(result.get("output", ""))
-
-        self.display_output(
-            message + ("\n\n" + output if output else ""),
-            self.c["green"] if is_correct else self.c["red"]
-        )
-
-        self.update_status()
-
-        if self.lives <= 0 or self.remaining_time <= 0:
-            self.root.after(900, self.finish_game)
-            return
-
-        self.question_index += 1
-        self.question_number += 1
-
-        if self.question_index >= self.total_questions:
-            self.root.after(900, self.finish_game)
-            return
-
-        self.current_question = self.questions[
-            self.question_index
-        ]
-
-        self.root.after(900, self.show_next_question)
-
-    def display_output(self, text, color=None):
-        if self.output_widget is None:
-            return
-
-        self.output_widget.configure(state="normal")
-        self.output_widget.delete("1.0", "end")
-        self.output_widget.insert("1.0", str(text))
-        self.output_widget.configure(
-            state="disabled",
-            fg=color or self.c["muted"]
-        )
-
-    def show_next_question(self):
+    def advance_question(self, soal):
+        self.transition_job = None
         if not self.game_active:
             return
-
-        self.submitting = False
+        self.current_question = soal
+        self.question_number = self.engine.index_soal + 1
         self.selected_answer.set("")
+        self.submitting = False
         self.question_start_time = time.monotonic()
-
-        self.answer_editor = None
-        self.output_widget = None
-        self.submit_button = None
-
+        self.sync_engine_state()
         self.show_quiz_page()
 
-    def confirm_exit(self):
-        answer = messagebox.askyesno(
-            "Abort Mission",
-            "Are you sure you want to leave this mission?"
+    def tampilkan_konsol(self, teks, warna=None):
+        if self.output_widget is None or not self.output_widget.winfo_exists():
+            return
+        self.output_widget.configure(state="normal")
+        self.output_widget.delete("1.0", "end")
+        self.output_widget.insert("1.0", str(teks))
+        self.output_widget.configure(
+            state="disabled",
+            fg=warna or self.c["muted"]
         )
 
-        if answer:
+    def test_run_code(self):
+        if not self.game_active or self.level == "noob" or self.submitting:
+            return
+        kode = self.ambil_jawaban()
+        hasil = self.engine.test_run_code(kode)
+        berhasil = bool(hasil.get("success", False))
+        keluaran = str(hasil.get("output", "Tidak ada keluaran."))
+        judul = "UJI KODE BERHASIL" if berhasil else "UJI KODE GAGAL"
+        warna = self.c["green"] if berhasil else self.c["red"]
+        self.tampilkan_konsol(f"{judul}\n\n{keluaran}", warna)
+
+    def use_hint(self):
+        if not self.game_active or self.level == "noob" or self.submitting:
+            return
+        hasil = self.engine.use_hint()
+        self.sync_engine_state()
+        berhasil = bool(hasil.get("success", False))
+        petunjuk = str(hasil.get("hint", "Petunjuk tidak tersedia."))
+        warna = self.c["gold"] if berhasil else self.c["red"]
+        judul = "PETUNJUK MISI" if berhasil else "PETUNJUK TIDAK TERSEDIA"
+        self.tampilkan_konsol(f"{judul}\n\n{petunjuk}", warna)
+        self.update_status()
+
+    def confirm_exit(self):
+        yakin = messagebox.askyesno(
+            "Keluar dari Misi",
+            "Apakah kamu yakin ingin meninggalkan misi ini?\nHasil permainan belum akan disimpan."
+        )
+        if yakin:
             self.game_active = False
             self.stop_timer()
+            self.stop_transition()
             self.show_dashboard()
 
-    def calculate_grade(self, score, backend_result=None):
-        if isinstance(backend_result, dict):
-            grade = backend_result.get(
-                "grade",
-                backend_result.get("rank")
-            )
-
-            if grade:
-                return str(grade)
-
-        if score >= 90:
-            return "A"
-        if score >= 80:
-            return "B"
-        if score >= 70:
-            return "C"
-        if score >= 60:
-            return "D"
-
-        return "E"
-
     def finish_game(self):
-        if not self.game_active:
+        self.transition_job = None
+        if self.result_saved:
             return
 
         self.game_active = False
         self.submitting = False
         self.stop_timer()
+        self.sync_engine_state()
 
-        backend_result = {}
-
-        if self.backend_mode:
-            backend_result = self.engine.get_final_result()
-
-            if not isinstance(backend_result, dict):
-                backend_result = {}
-
-        final_score = self.score + self.speed_points
-
-        backend_final_score = self.read_number(
-            backend_result,
-            ["final_score", "total_score", "skor_akhir"],
-            None
-        )
-
-        if backend_final_score is not None:
-            final_score = backend_final_score
-
-        grade = self.calculate_grade(
-            final_score,
-            backend_result
-        )
-
-        if not self.backend_mode:
-            self.save_local_result(
-                final_score,
-                grade
-            )
-
-        self.show_result_page(
-            final_score,
-            grade
-        )
-
-    def save_local_result(self, final_score, grade):
-        if self.result_saved:
-            return
-
+        hasil_akhir = self.engine.get_final_result()
         self.result_saved = True
 
-        entries = self.load_leaderboard()
+        total_skor = hasil_akhir.get("skor_dasar", 0) + hasil_akhir.get("speed_points", 0)
+        nilai = hasil_akhir.get("grade", "D")
+        self.show_result_page(total_skor, nilai, hasil_akhir)
 
-        entries.append({
-            "username": self.username,
-            "level": self.level,
-            "score": final_score,
-            "grade": grade,
-            "date": datetime.now().strftime(
-                "%Y-%m-%d %H:%M:%S"
-            )
-        })
-
-        with open(
-            self.leaderboard_path,
-            "w",
-            encoding="utf-8"
-        ) as file:
-            json.dump(
-                entries,
-                file,
-                indent=4,
-                ensure_ascii=False
-            )
-
-    def show_result_page(self, final_score, grade):
+    def show_result_page(self, total_skor, nilai, hasil):
         self.clear_screen()
-
         main = self.frame(self.root)
         main.pack(fill="both", expand=True)
-
-        self.create_sidebar(main, "dashboard")
+        self.buat_sidebar(main, "beranda")
 
         content = self.frame(main)
         content.pack(
@@ -2180,149 +1516,106 @@ class ProgrammingChallengeApp:
             fill="both",
             expand=True,
             padx=40,
-            pady=30
+            pady=28
         )
 
         self.label(
             content,
-            "MISSION REPORT / DEBRIEFING",
+            "LAPORAN MISI / DEBRIEFING",
             9,
             self.c["muted"],
             "bold"
         ).pack(anchor="w")
-
         self.label(
             content,
-            "Mission completed",
-            27,
+            "Misi Telah Diselesaikan",
+            26,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(5, 20))
+        ).pack(anchor="w", pady=(5, 19))
 
         panel = self.frame(content, self.c["panel"])
         panel.pack(fill="x")
-
         self.label(
             panel,
-            "FINAL MISSION SCORE",
+            "TOTAL SKOR AKHIR",
             9,
             self.c["gold"],
             "bold"
-        ).pack(pady=(30, 5))
-
+        ).pack(pady=(25, 4))
         self.label(
             panel,
-            str(final_score),
-            60,
+            str(total_skor),
+            56,
             self.c["white"],
             "bold"
         ).pack()
-
         self.label(
             panel,
-            "POINTS",
+            "POIN",
             8,
             self.c["muted"],
             "bold"
-        ).pack(pady=(0, 25))
+        ).pack(pady=(0, 20))
 
         stats = self.frame(panel, self.c["panel"])
-        stats.pack(fill="x", padx=25, pady=(0, 25))
-
-        stat_data = [
-            ("PILOT", self.username),
-            ("PLANET", self.level.upper()),
-            ("GRADE", grade),
-            ("CORRECT", str(self.correct_answers)),
-            ("LIVES LEFT", str(max(0, self.lives)))
+        stats.pack(fill="x", padx=22, pady=(0, 22))
+        data_statistik = [
+            ("PILOT", hasil.get("username", self.username)),
+            ("LEVEL", hasil.get("level", self.level).upper()),
+            ("NILAI", nilai),
+            ("AKURASI", f"{hasil.get('akurasi', 0)}%"),
+            ("KOMBO TERBAIK", str(hasil.get("max_streak", 0)))
         ]
 
-        for title, value in stat_data:
-            block = self.frame(stats, self.c["panel2"])
-            block.pack(
-                side="left",
-                fill="both",
-                expand=True,
-                padx=5
-            )
+        for judul, nilai_stat in data_statistik:
+            blok = self.frame(stats, self.c["panel2"])
+            blok.pack(side="left", fill="both", expand=True, padx=4)
+            self.label(blok, judul, 7, self.c["muted"], "bold").pack(pady=(12, 5))
+            self.label(blok, str(nilai_stat), 11, self.c["white"], "bold").pack(pady=(0, 12))
 
-            self.label(
-                block,
-                title,
-                7,
-                self.c["muted"],
-                "bold"
-            ).pack(pady=(14, 6))
+        rincian = self.frame(content, self.c["panel"], padx=17, pady=12)
+        rincian.pack(fill="x", pady=(14, 0))
+        self.label(
+            rincian,
+            f"Skor dasar: {hasil.get('skor_dasar', 0)}    |    Poin kecepatan: {hasil.get('speed_points', 0)}    |    Rata-rata waktu: {hasil.get('rata_rata_waktu', 0)} detik",
+            9,
+            self.c["muted"]
+        ).pack(anchor="w")
 
-            self.label(
-                block,
-                value,
-                12,
-                self.c["white"],
-                "bold"
-            ).pack(pady=(0, 14))
+        salah = hasil.get("soal_salah", [])
+        teks_salah = ", ".join(str(item) for item in salah) if salah else "Tidak ada"
+        self.label(
+            rincian,
+            f"Soal yang salah: {teks_salah}",
+            9,
+            self.c["muted"]
+        ).pack(anchor="w", pady=(7, 0))
 
         actions = self.frame(content)
-        actions.pack(fill="x", pady=22)
-
+        actions.pack(fill="x", pady=20)
         self.button(
             actions,
-            "RETURN TO COMMAND CENTER",
+            "KEMBALI KE BERANDA",
             self.show_dashboard
         ).pack(side="left")
-
         self.button(
             actions,
-            "VIEW LEADERBOARD",
+            "LIHAT PAPAN PERINGKAT",
             self.show_leaderboard,
             self.c["panel2"],
             self.c["white"]
         ).pack(side="left", padx=10)
 
-    def number_from_entry(self, entry):
-        for key in [
-            "score",
-            "final_score",
-            "total_score",
-            "skor",
-            "skor_akhir"
-        ]:
-            value = entry.get(key)
-
-            if isinstance(value, (int, float)):
-                return value
-
-        return 0
-
-    def load_leaderboard(self):
-        try:
-            with open(
-                self.leaderboard_path,
-                "r",
-                encoding="utf-8"
-            ) as file:
-                data = json.load(file)
-
-            if isinstance(data, list):
-                return data
-
-            if isinstance(data, dict):
-                return data.get("leaderboard", [])
-
-        except (FileNotFoundError, json.JSONDecodeError):
-            return []
-
-        return []
-
     def show_leaderboard(self):
         self.game_active = False
         self.stop_timer()
+        self.stop_transition()
         self.clear_screen()
 
         main = self.frame(self.root)
         main.pack(fill="both", expand=True)
-
-        self.create_sidebar(main, "leaderboard")
+        self.buat_sidebar(main, "peringkat")
 
         content = self.frame(main)
         content.pack(
@@ -2332,136 +1625,120 @@ class ProgrammingChallengeApp:
             padx=32,
             pady=27
         )
-
         self.label(
             content,
-            "GALAXY RANKING / PILOT DATABASE",
+            "PERINGKAT GALAKSI / DATABASE PILOT",
             8,
             self.c["muted"],
             "bold"
         ).pack(anchor="w")
-
         self.label(
             content,
-            "Leaderboard",
+            "Papan Peringkat",
             25,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(4, 20))
+        ).pack(anchor="w", pady=(4, 18))
 
         table_frame = self.frame(content, self.c["panel"])
         table_frame.pack(fill="both", expand=True)
-
-        table = tk.Frame(
+        table_canvas = tk.Canvas(
             table_frame,
-            bg=self.c["panel"]
+            bg=self.c["panel"],
+            highlightthickness=0
         )
-        table.pack(
-            fill="both",
-            expand=True,
-            padx=15,
-            pady=15
+        scrollbar = tk.Scrollbar(
+            table_frame,
+            orient="vertical",
+            command=table_canvas.yview
+        )
+        scrollbar.pack(side="right", fill="y")
+        table_canvas.pack(side="left", fill="both", expand=True)
+        table_canvas.configure(yscrollcommand=scrollbar.set)
+
+        table = self.frame(table_canvas, self.c["panel"])
+        window_id = table_canvas.create_window(
+            (0, 0),
+            window=table,
+            anchor="nw"
+        )
+        table.bind(
+            "<Configure>",
+            lambda event: table_canvas.configure(scrollregion=table_canvas.bbox("all"))
+        )
+        table_canvas.bind(
+            "<Configure>",
+            lambda event: table_canvas.itemconfigure(window_id, width=event.width)
         )
 
-        headers = [
-            ("RANK", 8),
-            ("PILOT", 22),
-            ("PLANET", 15),
-            ("SCORE", 12),
-            ("GRADE", 10),
-            ("MISSION DATE", 20)
+        judul_kolom = [
+            ("PERINGKAT", 0.10),
+            ("NAMA PILOT", 0.27),
+            ("PLANET", 0.16),
+            ("SKOR DASAR", 0.15),
+            ("POIN KECEPATAN", 0.17),
+            ("NILAI", 0.10)
         ]
-
-        for column, (title, width) in enumerate(headers):
-            self.label(
+        for kolom, (judul, bobot) in enumerate(judul_kolom):
+            table.grid_columnconfigure(kolom, weight=1)
+            tk.Label(
                 table,
-                title,
-                8,
-                self.c["blue"],
-                "bold",
-                width=width,
-                anchor="center",
+                text=judul,
                 bg=self.c["panel2"],
+                fg=self.c["blue"],
+                font=("Segoe UI", 8, "bold"),
+                padx=8,
                 pady=12
-            ).grid(
-                row=0,
-                column=column,
-                sticky="nsew",
-                padx=2,
-                pady=2
-            )
+            ).grid(row=0, column=kolom, sticky="nsew", padx=2, pady=2)
 
-            table.grid_columnconfigure(
-                column,
-                weight=1
-            )
-
-        entries = sorted(
-            self.load_leaderboard(),
-            key=self.number_from_entry,
-            reverse=True
-        )
-
-        for row_number, item in enumerate(entries, start=1):
+        entries = self.load_leaderboard()
+        for nomor, item in enumerate(entries, start=1):
+            warna_baris = self.c["panel"] if nomor % 2 else self.c["panel2"]
             values = [
-                f"#{row_number}",
-                item.get("username", item.get("name", "Unknown")),
+                f"#{nomor}",
+                item.get("username", "Tanpa Nama"),
                 str(item.get("level", "-")).upper(),
-                str(self.number_from_entry(item)),
-                str(item.get("grade", "-")),
-                str(item.get("date", "-"))
+                str(item.get("skor_dasar", 0)),
+                str(item.get("speed_points", 0)),
+                str(item.get("grade", "-"))
             ]
-
-            row_color = (
-                self.c["panel"]
-                if row_number % 2
-                else self.c["panel2"]
-            )
-
-            for column, value in enumerate(values):
-                self.label(
+            for kolom, nilai in enumerate(values):
+                tk.Label(
                     table,
-                    value,
-                    9,
-                    self.c["gold"] if column == 0 else self.c["white"],
-                    "bold" if column == 0 else "normal",
-                    width=headers[column][1],
-                    bg=row_color,
+                    text=nilai,
+                    bg=warna_baris,
+                    fg=self.c["gold"] if kolom == 0 else self.c["white"],
+                    font=("Segoe UI", 9, "bold" if kolom == 0 else "normal"),
+                    padx=8,
                     pady=12,
                     anchor="center"
-                ).grid(
-                    row=row_number,
-                    column=column,
-                    sticky="nsew",
-                    padx=2,
-                    pady=2
-                )
+                ).grid(row=nomor, column=kolom, sticky="nsew", padx=2, pady=2)
 
         if not entries:
             self.label(
                 content,
-                "No mission records available yet.",
+                "Belum ada catatan misi.",
                 10,
                 self.c["muted"]
-            ).pack(anchor="w", pady=15)
+            ).pack(anchor="w", pady=12)
 
         self.button(
             content,
-            "RETURN TO COMMAND CENTER",
+            "KEMBALI KE BERANDA",
             self.show_dashboard,
             self.c["panel2"],
             self.c["white"]
-        ).pack(anchor="w", pady=18)
+        ).pack(anchor="w", pady=17)
 
     def show_achievement(self):
         self.game_active = False
         self.stop_timer()
+        self.stop_transition()
         self.clear_screen()
 
         main = self.frame(self.root)
         main.pack(fill="both", expand=True)
-
-        self.create_sidebar(main, "achievement")
+        self.buat_sidebar(main, "pencapaian")
 
         content = self.frame(main)
         content.pack(
@@ -2469,115 +1746,63 @@ class ProgrammingChallengeApp:
             fill="both",
             expand=True,
             padx=35,
-            pady=30
+            pady=28
         )
-
         self.label(
             content,
-            "PILOT RECORD / MILESTONES",
+            "CATATAN PILOT / PENCAPAIAN MISI",
             8,
             self.c["muted"],
             "bold"
         ).pack(anchor="w")
-
         self.label(
             content,
-            "Achievements",
+            "Pencapaian",
             25,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(5, 20))
+        ).pack(anchor="w", pady=(5, 18))
 
         entries = [
             item for item in self.load_leaderboard()
-            if item.get(
-                "username",
-                item.get("name", "")
-            ) == self.username
+            if item.get("username", "") == self.username and self.username
+        ]
+        total_misi = len(entries)
+        total_skor = sum(self.total_skor_pemain(item) for item in entries)
+
+        pencapaian = [
+            ("KONTAK PERTAMA", "Selesaikan misi pertamamu.", total_misi >= 1),
+            ("PENJELAJAH GALAKSI", "Selesaikan lima misi.", total_misi >= 5),
+            ("PENGUMPUL BINTANG", "Kumpulkan 100 poin total.", total_skor >= 100),
+            ("LEGENDA KOSMIK", "Kumpulkan 500 poin total.", total_skor >= 500)
         ]
 
-        total_missions = len(entries)
-
-        total_score = sum(
-            self.number_from_entry(item)
-            for item in entries
-        )
-
-        achievements = [
-            (
-                "FIRST CONTACT",
-                "Complete your first mission.",
-                total_missions >= 1
-            ),
-            (
-                "GALAXY EXPLORER",
-                "Complete five missions.",
-                total_missions >= 5
-            ),
-            (
-                "STAR COLLECTOR",
-                "Reach 100 total score.",
-                total_score >= 100
-            ),
-            (
-                "COSMIC LEGEND",
-                "Reach 500 total score.",
-                total_score >= 500
-            )
-        ]
-
-        for title, description, unlocked in achievements:
-            card = self.frame(
-                content,
-                self.c["panel"],
-                padx=20,
-                pady=18
-            )
+        for judul, deskripsi, terbuka in pencapaian:
+            card = self.frame(content, self.c["panel"], padx=20, pady=16)
             card.pack(fill="x", pady=6)
-
-            status_color = (
-                self.c["gold"]
-                if unlocked
-                else self.c["muted"]
+            warna = self.c["gold"] if terbuka else self.c["muted"]
+            self.label(card, "◆" if terbuka else "◇", 20, warna, "bold").pack(
+                side="left",
+                padx=(0, 18)
             )
-
+            detail = self.frame(card, self.c["panel"])
+            detail.pack(side="left")
+            self.label(detail, judul, 10, warna, "bold").pack(anchor="w")
+            self.label(detail, deskripsi, 9, self.c["muted"]).pack(
+                anchor="w",
+                pady=(4, 0)
+            )
             self.label(
                 card,
-                "◆" if unlocked else "◇",
-                20,
-                status_color,
-                "bold"
-            ).pack(side="left", padx=(0, 18))
-
-            details = self.frame(card, self.c["panel"])
-            details.pack(side="left")
-
-            self.label(
-                details,
-                title,
-                10,
-                status_color,
-                "bold"
-            ).pack(anchor="w")
-
-            self.label(
-                details,
-                description,
-                9,
-                self.c["muted"]
-            ).pack(anchor="w", pady=(4, 0))
-
-            self.label(
-                card,
-                "UNLOCKED" if unlocked else "LOCKED",
+                "TERBUKA" if terbuka else "TERKUNCI",
                 8,
-                status_color,
+                warna,
                 "bold"
             ).pack(side="right")
 
         self.button(
             content,
-            "RETURN TO COMMAND CENTER",
+            "KEMBALI KE BERANDA",
             self.show_dashboard,
             self.c["panel2"],
             self.c["white"]
@@ -2586,12 +1811,12 @@ class ProgrammingChallengeApp:
     def show_about(self):
         self.game_active = False
         self.stop_timer()
+        self.stop_transition()
         self.clear_screen()
 
         main = self.frame(self.root)
         main.pack(fill="both", expand=True)
-
-        self.create_sidebar(main, "about")
+        self.buat_sidebar(main, "tentang")
 
         content = self.frame(main)
         content.pack(
@@ -2599,79 +1824,73 @@ class ProgrammingChallengeApp:
             fill="both",
             expand=True,
             padx=38,
-            pady=32
+            pady=30
         )
-
         self.label(
             content,
-            "PROJECT INFORMATION / GALAXY ARCHIVE",
+            "INFORMASI PROYEK / ARSIP GALAKSI",
             8,
             self.c["muted"],
             "bold"
         ).pack(anchor="w")
-
         self.label(
             content,
-            "About PyChallenge",
+            "Tentang PyChallenge",
             26,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(5, 23))
+        ).pack(anchor="w", pady=(5, 20))
 
         panel = self.frame(content, self.c["panel"])
         panel.pack(fill="x")
-
         self.label(
             panel,
-            "COSMIC FRONTIER",
+            "PERBATASAN KOSMIK",
             20,
             self.c["blue"],
             "bold"
-        ).pack(anchor="w", padx=24, pady=(25, 12))
+        ).pack(anchor="w", padx=24, pady=(24, 12))
 
-        description = (
-            "PyChallenge is a Python programming challenge game "
-            "designed as a journey through the universe of programming. "
-            "Players explore different planets, solve coding missions, "
-            "and improve their Python skills."
+        deskripsi = (
+            "PyChallenge adalah permainan tantangan pemrograman Python "
+            "yang mengajak pemain menjelajahi dunia pemrograman. Pemain "
+            "mengunjungi berbagai planet, menyelesaikan misi kode, dan "
+            "mengembangkan kemampuan Python."
         )
-
         self.label(
             panel,
-            description,
+            deskripsi,
             10,
             self.c["white"],
-            wraplength=750,
+            wraplength=760,
             justify="left"
-        ).pack(anchor="w", padx=24, pady=(0, 24))
-
+        ).pack(anchor="w", padx=24, pady=(0, 23))
         self.label(
             panel,
-            "MISSION FEATURES",
+            "FITUR PERMAINAN",
             9,
             self.c["gold"],
             "bold"
-        ).pack(anchor="w", padx=24, pady=(0, 10))
+        ).pack(anchor="w", padx=24, pady=(0, 9))
 
-        features = [
-            "Three destinations: Planet Nova, Planet Orion, and Planet Abyss.",
-            "Five randomized programming questions per mission.",
-            "Countdown timer and life system.",
-            "Points and speed bonuses.",
-            "Leaderboard and player achievements."
+        fitur = [
+            "Tiga tingkat kesulitan: Noob, Pro, dan Hacker.",
+            "Lima soal acak dalam setiap sesi permainan.",
+            "Sistem hitung mundur dan nyawa.",
+            "Skor dasar, poin kecepatan, dan bonus kombo.",
+            "Papan peringkat dan pencapaian pemain."
         ]
-
-        for feature in features:
+        for item in fitur:
             self.label(
                 panel,
-                f"—  {feature}",
+                f"—  {item}",
                 9,
                 self.c["muted"]
             ).pack(anchor="w", padx=24, pady=5)
 
         self.button(
             content,
-            "RETURN TO COMMAND CENTER",
+            "KEMBALI KE BERANDA",
             self.show_dashboard,
             self.c["panel2"],
             self.c["white"]

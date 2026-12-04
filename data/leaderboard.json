@@ -1,5 +1,37 @@
 [
   {
+    "username": "abner wira wiri",
+    "level": "noob",
+    "skor_dasar": 100,
+    "speed_points": 52,
+    "grade": "S",
+    "akurasi": 100.0,
+    "rata_rata_waktu": 4.97,
+    "max_streak": 5,
+    "soal_salah": []
+  },
+  {
+    "username": "BANG SAT RIA",
+    "level": "noob",
+    "skor_dasar": 80,
+    "speed_points": 25,
+    "grade": "B+"
+  },
+  {
+    "username": "KING ABNER",
+    "level": "noob",
+    "skor_dasar": 80,
+    "speed_points": 9,
+    "grade": "B-"
+  },
+  {
+    "username": "GHATPUN",
+    "level": "noob",
+    "skor_dasar": 60,
+    "speed_points": 12,
+    "grade": "C"
+  },
+  {
     "username": "ghatfan",
     "level": "pro",
     "skor_dasar": 20,
@@ -35,24 +67,17 @@
     "grade": "D"
   },
   {
-    "username": "KING ABNER",
+    "username": "satriaaaaa",
     "level": "noob",
-    "skor_dasar": 80,
-    "speed_points": 9,
-    "grade": "B-"
-  },
-  {
-    "username": "BANG SAT RIA",
-    "level": "noob",
-    "skor_dasar": 80,
-    "speed_points": 25,
-    "grade": "B+"
-  },
-  {
-    "username": "GHATPUN",
-    "level": "noob",
-    "skor_dasar": 60,
-    "speed_points": 12,
-    "grade": "C"
+    "skor_dasar": 100,
+    "speed_points": 52,
+    "score": 152,
+    "grade": "S",
+    "date": "04 Dec 2026",
+    "mission_date": "04 Dec 2026",
+    "akurasi": 100.0,
+    "rata_rata_waktu": 4.0,
+    "max_streak": 5,
+    "soal_salah": []
   }
 ]
