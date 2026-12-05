@@ -33,6 +33,8 @@ def grade_answer(level, question_data, user_answer):
         kunci = question_data["answer"].strip().upper()
         jawaban = user_answer.strip().upper()
 
+        if "." in kunci:
+            kunci = kunci.split(".")[0].strip()
         if "." in jawaban:
             jawaban = jawaban.split(".")[0].strip()
 

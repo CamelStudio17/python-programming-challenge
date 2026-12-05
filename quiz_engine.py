@@ -24,6 +24,9 @@ class QuizEngine:
         self.total_dijawab = 0
         self.waktu_per_soal = []
         self.soal_salah = []
+
+        self.max_hints = 3
+        self.hints_used = 0
         self.hint_terpakai = False
 
     def start_game(self, username: str, level: str) -> dict:
@@ -41,6 +44,9 @@ class QuizEngine:
         self.total_dijawab = 0
         self.waktu_per_soal = []
         self.soal_salah = []
+
+        self.max_hints = 3
+        self.hints_used = 0
         self.hint_terpakai = False
 
         with open(self.question_file, "r", encoding="utf-8") as file:
@@ -60,38 +66,42 @@ class QuizEngine:
             return {
                 "success": False,
                 "hint": "Tidak ada soal aktif.",
+                "hints_used": self.hints_used,
+                "max_hints": self.max_hints,
                 "sisa_waktu": self.sisa_waktu,
                 "speed_points": self.speed_points
             }
 
+        soal = self.soal_terpilih[self.index_soal]
+
         if self.hint_terpakai:
-            soal = self.soal_terpilih[self.index_soal]
             return {
                 "success": True,
                 "hint": self._ambil_teks_hint(soal),
+                "hints_used": self.hints_used,
+                "max_hints": self.max_hints,
                 "sisa_waktu": self.sisa_waktu,
                 "speed_points": self.speed_points
             }
 
-        if self.speed_points >= 5:
-            self.speed_points -= 5
-            biaya_info = "-5 Poin Kecepatan"
-        elif self.sisa_waktu > 20:
-            self.sisa_waktu -= 15
-            biaya_info = "-15 Detik"
-        else:
+        if self.hints_used >= self.max_hints:
             return {
                 "success": False,
-                "hint": "Poin kecepatan dan sisa waktu tidak cukup untuk membuka petunjuk!",
+                "hint": f"Kuota petunjuk ({self.hints_used}/{self.max_hints}) untuk level ini sudah habis.",
+                "hints_used": self.hints_used,
+                "max_hints": self.max_hints,
                 "sisa_waktu": self.sisa_waktu,
                 "speed_points": self.speed_points
             }
 
+        self.hints_used += 1
         self.hint_terpakai = True
-        soal = self.soal_terpilih[self.index_soal]
+
         return {
             "success": True,
-            "hint": f"({biaya_info}) {self._ambil_teks_hint(soal)}",
+            "hint": self._ambil_teks_hint(soal),
+            "hints_used": self.hints_used,
+            "max_hints": self.max_hints,
             "sisa_waktu": self.sisa_waktu,
             "speed_points": self.speed_points
         }
@@ -101,14 +111,16 @@ class QuizEngine:
             return soal["hint"]
 
         if self.level == "noob":
-            kunci = soal.get("answer", "").upper()
+            kunci = soal.get("answer", "").strip().upper()
+            if "." in kunci:
+                kunci = kunci.split(".")[0].strip()
             opsi_salah = [h for h in ["A", "B", "C", "D"] if h != kunci]
             eliminasi = random.choice(opsi_salah) if opsi_salah else ""
-            return f"Eliminasi: Jawaban BUKAN opsi {eliminasi}."
+            return f"Eliminasi: Jawaban bukan opsi {eliminasi}."
         elif self.level == "pro":
-            return f"Target output yang harus muncul persis adalah: {soal.get('expected_output', '')}"
+            return f"Pastikan output yang dicetak persis: {soal.get('expected_output', '')}"
         else:
-            return f"Pastikan fungsi '{soal.get('function_name', '')}' memakai 'return' untuk mengembalikan hasil."
+            return f"Pastikan fungsi '{soal.get('function_name', '')}' menggunakan 'return' untuk mengembalikan hasil."
 
     def _hitung_poin_kecepatan(self, time_taken: float) -> int:
         pengali_level = {"noob": 1, "pro": 3, "hacker": 6}

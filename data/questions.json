@@ -2,28 +2,31 @@
   "noob": [
     {
       "id": "N1",
-      "question": "Apa output dari print(2 + 3)?",
+      "question": "Apa output dari kode berikut?",
+      "code_snippet": "print(2 + 3)",
       "options": ["A. 23", "B. 5", "C. 6", "D. 2"],
       "answer": "B",
       "hint": "Keduanya bertipe integer sehingga dijumlahkan secara matematika, bukan digabung sebagai teks."
     },
     {
       "id": "N2",
-      "question": "Tipe data dari nilai 10 adalah?",
+      "question": "Tipe data dari nilai 10 dalam Python adalah?",
       "options": ["A. String", "B. Float", "C. Integer", "D. Boolean"],
       "answer": "C",
-      "hint": "Bilangan bulat tanpa tanda kutip dan tanpa koma desimal termasuk tipe data bilangan bulat."
+      "hint": "Bilangan bulat tanpa tanda kutip dan tanpa angka desimal termasuk tipe data integer."
     },
     {
       "id": "N3",
-      "question": "Apa output dari print(10 // 3)?",
+      "question": "Apa output dari kode berikut?",
+      "code_snippet": "print(10 // 3)",
       "options": ["A. 3.33", "B. 1", "C. 3", "D. 4"],
       "answer": "C",
       "hint": "Operator // adalah pembagian bulat (floor division) yang membuang angka di belakang koma."
     },
     {
       "id": "N4",
-      "question": "Apa output dari print(17 % 5)?",
+      "question": "Apa output dari kode berikut?",
+      "code_snippet": "print(17 % 5)",
       "options": ["A. 2", "B. 3", "C. 3.4", "D. 5"],
       "answer": "A",
       "hint": "Operator % (modulo) menghasilkan sisa pembagian 17 dibagi 5."
@@ -37,38 +40,43 @@
     },
     {
       "id": "N6",
-      "question": "Apa output dari kode berikut?\nx = 5\nif x > 3:\n    print('Benar')",
+      "question": "Apa output dari kode berikut?",
+      "code_snippet": "x = 5\nif x > 3:\n    print('Benar')",
       "options": ["A. Salah", "B. Benar", "C. 5", "D. Error"],
       "answer": "B",
-      "hint": "Periksa apakah nilai 5 lebih besar dari 3."
+      "hint": "Periksa apakah nilai x (5) lebih besar dari 3."
     },
     {
       "id": "N7",
-      "question": "Berapa hasil dari len('Python')?",
+      "question": "Apa output dari kode berikut?",
+      "code_snippet": "print(len('Python'))",
       "options": ["A. 5", "B. 7", "C. 6", "D. 8"],
       "answer": "C",
       "hint": "Fungsi len() menghitung jumlah seluruh karakter di dalam string 'Python'."
     },
     {
       "id": "N8",
-      "question": "Apa output dari kode berikut?\nfor i in range(3):\n    print(i)",
+      "question": "Apa output dari kode berikut?",
+      "code_snippet": "for i in range(3):\n    print(i)",
       "options": ["A. 1 2 3", "B. 0 1 2", "C. 0 1 2 3", "D. 3 2 1"],
       "answer": "B",
-      "hint": "range(3) dimulai dari angka 0 dan berhenti sebelum mencapai angka 3."
+      "hint": "Fungsi range(3) selalu dimulai dari angka 0 dan berhenti sebelum angka 3."
     },
     {
       "id": "N9",
-      "question": "Apa output dari kode berikut?\nkata = 'Data'\nprint(kata[1])",
+      "question": "Apa output dari kode berikut?",
+      "code_snippet": "kata = 'Data'\nprint(kata[1])",
       "options": ["A. D", "B. a", "C. t", "D. Error"],
       "answer": "B",
-      "hint": "Indeks karakter pada string Python selalu dimulai dari 0."
+      "hint": "Indeks karakter pada string Python selalu dimulai dari urutan ke-0."
     },
     {
       "id": "N10",
-      "question": "Apa hasil dari bool(0)?",
+      "question": "Apa hasil dari ekspresi berikut?",
+      "code_snippet": "print(bool(0))",
       "options": ["A. True", "B. False", "C. 0", "D. Error"],
       "answer": "B",
-      "hint": "Dalam Python, angka 0 dan string kosong dianggap bernilai salah saat diubah ke boolean."
+      "hint": "Dalam Python, angka 0 dianggap bernilai salah saat dikonversi menjadi boolean."
     }
   ],
   "pro": [

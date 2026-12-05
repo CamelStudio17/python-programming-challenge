@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import messagebox
+import tkinter.font as tkfont
 import time
 
 from quiz_engine import QuizEngine
@@ -62,7 +63,6 @@ THEMES = {
 
 
 def draw_smooth_rounded_rect(canvas, x1, y1, x2, y2, radius, fill, outline="", width=1, tag="shape"):
-    """Menggambar persegi panjang melengkung halus menggunakan polygon smooth spline."""
     canvas.delete(tag)
     w = max(2, x2 - x1)
     h = max(2, y2 - y1)
@@ -85,7 +85,7 @@ def draw_smooth_rounded_rect(canvas, x1, y1, x2, y2, radius, fill, outline="", w
     canvas.create_polygon(
         points,
         smooth=True,
-        splinesteps=36,
+        splinesteps=16,
         fill=fill,
         outline=outline if outline else "",
         width=width if outline else 0,
@@ -95,8 +95,6 @@ def draw_smooth_rounded_rect(canvas, x1, y1, x2, y2, radius, fill, outline="", w
 
 
 class RoundedButton(tk.Canvas):
-    """Tombol kustom melengkung halus dengan dukungan hover, disable, dan pembaruan teks."""
-
     def __init__(
         self,
         parent,
@@ -136,11 +134,9 @@ class RoundedButton(tk.Canvas):
         self._padx = padx
         self._pady = pady
 
-        # Estimasi ukuran otomatis bila tidak ditentukan
-        temp_label = tk.Label(self, text=text, font=font)
-        req_w = temp_label.winfo_reqwidth() + (padx * 2)
-        req_h = temp_label.winfo_reqheight() + (pady * 2)
-        temp_label.destroy()
+        font_obj = tkfont.Font(font=font)
+        req_w = font_obj.measure(text) + (padx * 2)
+        req_h = font_obj.metrics("linespace") + (pady * 2)
 
         self.configure(
             width=width if width is not None else req_w,
@@ -322,6 +318,10 @@ class ProgrammingChallengeApp:
 
     def exit_fullscreen(self, event=None):
         if self.active_popup is not None and self.active_popup.winfo_exists():
+            try:
+                self.active_popup.grab_release()
+            except tk.TclError:
+                pass
             self.active_popup.destroy()
             self.active_popup = None
             return
@@ -344,6 +344,10 @@ class ProgrammingChallengeApp:
 
     def clear_screen(self):
         if self.active_popup is not None and self.active_popup.winfo_exists():
+            try:
+                self.active_popup.grab_release()
+            except tk.TclError:
+                pass
             self.active_popup.destroy()
             self.active_popup = None
         for widget in self.root.winfo_children():
@@ -396,7 +400,14 @@ class ProgrammingChallengeApp:
             anchor="nw"
         )
 
+        ukuran_terakhir = [0, 0]
+
         def sesuaikan(event):
+            if event.width == ukuran_terakhir[0] and event.height == ukuran_terakhir[1]:
+                return
+            ukuran_terakhir[0] = event.width
+            ukuran_terakhir[1] = event.height
+
             inset = max(8, int(radius * 0.45))
             lebar_isi = max(1, event.width - (inset * 2))
             tinggi_isi = max(1, event.height - (inset * 2))
@@ -518,27 +529,24 @@ class ProgrammingChallengeApp:
         window.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
 
     def create_cosmic_popup(self, width, height, title_badge, title_text, accent_color=None):
-        """Membuat pop-up frameless melengkung bergaya Galaxy Cosmic di tengah layar dengan tombol X."""
         if self.active_popup is not None and self.active_popup.winfo_exists():
+            try:
+                self.active_popup.grab_release()
+            except tk.TclError:
+                pass
             self.active_popup.destroy()
 
         accent = accent_color or self.c["blue"]
         dialog = tk.Toplevel(self.root)
         dialog.overrideredirect(True)
         dialog.transient(self.root)
-        dialog.grab_set()
 
-        # Transparansi sudut luar (Windows/beberapa Linux WM)
-        transparent_key = self.c["overlay_key"]
+        transparent_key = self.c["background"]
         dialog.configure(bg=transparent_key)
-        try:
-            dialog.attributes("-transparentcolor", transparent_key)
-        except tk.TclError:
-            dialog.configure(bg=self.c["background"])
-            transparent_key = self.c["background"]
 
         self.center_window(dialog, width, height)
         self.active_popup = dialog
+        dialog.grab_set()
 
         canvas = tk.Canvas(
             dialog,
@@ -560,7 +568,6 @@ class ProgrammingChallengeApp:
             tag="popup_bg"
         )
 
-        # Dekorasi bintang kosmik halus di bagian atas pop-up
         for i in range(18):
             sx = 20 + (i * 59) % (width - 40)
             sy = 14 + (i * 23) % 52
@@ -577,7 +584,6 @@ class ProgrammingChallengeApp:
             height=height - 32
         )
 
-        # Header pop-up + tombol X
         header = self.frame(body, self.c["sidebar"])
         header.pack(fill="x", pady=(2, 12))
 
@@ -588,6 +594,10 @@ class ProgrammingChallengeApp:
 
         def close_popup():
             if dialog.winfo_exists():
+                try:
+                    dialog.grab_release()
+                except tk.TclError:
+                    pass
                 dialog.destroy()
             self.active_popup = None
 
@@ -609,7 +619,6 @@ class ProgrammingChallengeApp:
 
         self.frame(body, self.c["border"], height=1).pack(fill="x", pady=(0, 14))
 
-        # Fitur drag pop-up dari area header
         drag_data = {"x": 0, "y": 0}
 
         def start_drag(event):
@@ -701,7 +710,6 @@ class ProgrammingChallengeApp:
             pady=18
         )
 
-        # Toggle Mode Gelap / Terang
         mode_text = "☀  MODE TERANG" if self.theme_mode == "dark" else "☾  MODE GELAP"
         self.button(
             sidebar,
@@ -778,7 +786,6 @@ class ProgrammingChallengeApp:
         canvas.create_rectangle(0, 0, lebar, tinggi, fill=self.c["hero_bg"], outline="")
         self.gambar_bintang(canvas, lebar, tinggi, 90)
 
-        # Planet kosmik halus
         canvas.create_oval(
             lebar * 0.58, tinggi * 0.08,
             lebar * 1.04, tinggi * 1.24,
@@ -1288,7 +1295,7 @@ class ProgrammingChallengeApp:
             self.level = level_var.get()
             self.selected_level = self.level
             close_popup()
-            self.start_game()
+            self.root.after(10, self.start_game)
 
         username_entry.bind("<Return>", launch)
 
@@ -1379,7 +1386,6 @@ class ProgrammingChallengeApp:
         outer = self.frame(self.root)
         outer.pack(fill="both", expand=True)
 
-        # HEADER
         header = self.frame(outer, self.c["sidebar"], height=68)
         header.pack(fill="x")
         header.pack_propagate(False)
@@ -1454,7 +1460,6 @@ class ProgrammingChallengeApp:
             height=34
         ).pack(side="right", padx=(0, 8))
 
-        # CONTENT
         content = self.frame(outer)
         content.pack(fill="both", expand=True, padx=22, pady=14)
 
@@ -1485,7 +1490,6 @@ class ProgrammingChallengeApp:
         )
         self.progress_fill = progress_fill
 
-        # WORKSPACE 3 KOLOM (Kiri: Soal, Tengah: Ruang Jawaban/Kode, Kanan: Umpan Balik)
         workspace = self.frame(content)
         workspace.pack(fill="both", expand=True)
 
@@ -1516,7 +1520,6 @@ class ProgrammingChallengeApp:
         self.build_answer_panel(center, preserve_code=preserve_code)
         self.build_feedback_panel(right)
 
-        # FOOTER
         footer = self.frame(outer, self.c["sidebar"], height=60)
         footer.pack(side="bottom", fill="x")
         footer.pack_propagate(False)
@@ -1576,7 +1579,6 @@ class ProgrammingChallengeApp:
             justify="left"
         ).pack(anchor="w", padx=14, pady=(0, 12))
 
-        # Jika ada potongan kode di soal (misal untuk level Noob)
         code_snippet = self.current_question.get("code_snippet", "")
         if code_snippet:
             code_box = self.frame(parent, self.c["panel3"], padx=12, pady=10)
@@ -1683,9 +1685,6 @@ class ProgrammingChallengeApp:
         else:
             self.build_code_editor(area_jawaban, preserve_code=preserve_code)
 
-        # BARIS TOMBOL AKSI DI BAWAH PANEL TENGAH
-        # Kiri: Submit (+ Uji Kode untuk Pro/Hacker)
-        # Kanan bawah: Reset Kode & Hint (0/3 - 3/3)
         action_bar = self.frame(parent, self.c["panel"])
         action_bar.pack(fill="x", padx=14, pady=(0, 10))
 
@@ -1719,7 +1718,6 @@ class ProgrammingChallengeApp:
             )
             self.test_button.pack(side="left", padx=(8, 0))
 
-        # Kanan bawah: Hint (dengan batas 0/3 - 3/3) dan Reset Kode
         self.hint_button = self.button(
             action_bar,
             f"PETUNJUK ({self.hints_used}/{self.MAX_HINTS})",
@@ -1886,6 +1884,7 @@ class ProgrammingChallengeApp:
         horizontal.configure(command=self.answer_editor.xview)
         self.answer_editor.insert("1.0", starter_code)
         self.answer_editor.focus_set()
+        self.answer_editor.bind("<Tab>", lambda e: (e.widget.insert("insert", "    "), "break")[1])
 
     def reset_code(self):
         if not self.game_active or self.level == "noob" or self.submitting:
@@ -2576,8 +2575,3 @@ class ProgrammingChallengeApp:
             text_color=self.c["white"],
             border_color=self.c["border"]
         ).pack(anchor="w", pady=20)
-
-
-if __name__ == "__main__":
-    app = ProgrammingChallengeApp()
-    app.run()
