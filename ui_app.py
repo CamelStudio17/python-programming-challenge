@@ -9,7 +9,7 @@ from quiz_engine import QuizEngine
 class ProgrammingChallengeApp:
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title("PyChallenge | Perbatasan Kosmik v0.4.0")
+        self.root.title("PyChallenge | Perbatasan Kosmik")
         self.root.geometry("1440x900")
         self.root.minsize(1100, 740)
         self.root.configure(bg="#080B18")
@@ -116,6 +116,148 @@ class ProgrammingChallengeApp:
             bg=color or self.c["background"],
             **kwargs
         )
+
+    def gambar_bentuk_melengkung(self, canvas, lebar, tinggi, warna, radius, border):
+        canvas.delete("bentuk_melengkung")
+
+        x1 = 1
+        y1 = 1
+        x2 = max(x1 + 2, lebar - 1)
+        y2 = max(y1 + 2, tinggi - 1)
+        radius = max(1, min(radius, (x2 - x1) // 2, (y2 - y1) // 2))
+        diameter = radius * 2
+        tag = "bentuk_melengkung"
+
+        canvas.create_rectangle(
+            x1 + radius, y1, x2 - radius, y2,
+            fill=warna, outline="", tags=tag
+        )
+        canvas.create_rectangle(
+            x1, y1 + radius, x2, y2 - radius,
+            fill=warna, outline="", tags=tag
+        )
+
+        sudut = [
+            (x1, y1, x1 + diameter, y1 + diameter, 90),
+            (x2 - diameter, y1, x2, y1 + diameter, 0),
+            (x2 - diameter, y2 - diameter, x2, y2, 270),
+            (x1, y2 - diameter, x1 + diameter, y2, 180)
+        ]
+
+        for ax1, ay1, ax2, ay2, mulai in sudut:
+            canvas.create_arc(
+                ax1, ay1, ax2, ay2,
+                start=mulai,
+                extent=90,
+                style="pieslice",
+                fill=warna,
+                outline=warna,
+                tags=tag
+            )
+
+        if border:
+            garis_sudut = [
+                (x1, y1, x1 + diameter, y1 + diameter, 90),
+                (x2 - diameter, y1, x2, y1 + diameter, 0),
+                (x2 - diameter, y2 - diameter, x2, y2, 270),
+                (x1, y2 - diameter, x1 + diameter, y2, 180)
+            ]
+            for ax1, ay1, ax2, ay2, mulai in garis_sudut:
+                canvas.create_arc(
+                    ax1, ay1, ax2, ay2,
+                    start=mulai,
+                    extent=90,
+                    style="arc",
+                    outline=border,
+                    width=1,
+                    tags=tag
+                )
+
+            canvas.create_line(
+                x1 + radius, y1, x2 - radius, y1,
+                fill=border, width=1, tags=tag
+            )
+            canvas.create_line(
+                x1 + radius, y2, x2 - radius, y2,
+                fill=border, width=1, tags=tag
+            )
+            canvas.create_line(
+                x1, y1 + radius, x1, y2 - radius,
+                fill=border, width=1, tags=tag
+            )
+            canvas.create_line(
+                x2, y1 + radius, x2, y2 - radius,
+                fill=border, width=1, tags=tag
+            )
+
+        canvas.tag_lower(tag)
+
+    def rounded_panel(
+        self,
+        parent,
+        warna=None,
+        radius=18,
+        tinggi=180,
+        lebar=None,
+        border=None
+    ):
+        warna = warna or self.c["panel"]
+        border = border or self.c["border"]
+        warna_latar = parent.cget("bg")
+
+        pembungkus = tk.Frame(parent, bg=warna_latar)
+        if lebar is not None:
+            pembungkus.configure(width=lebar)
+            pembungkus.pack_propagate(False)
+        if tinggi is not None:
+            pembungkus.configure(height=tinggi)
+
+        kanvas = tk.Canvas(
+            pembungkus,
+            bg=warna_latar,
+            highlightthickness=0,
+            bd=0
+        )
+        if tinggi is not None:
+            kanvas.configure(height=tinggi)
+        if lebar is not None:
+            kanvas.configure(width=lebar)
+        kanvas.pack(fill="both", expand=True)
+
+        isi = tk.Frame(kanvas, bg=warna)
+        isi.pack_propagate(False)
+        jendela = kanvas.create_window(
+            (radius // 2, radius // 2),
+            window=isi,
+            anchor="nw"
+        )
+
+        def sesuaikan(event):
+            inset = max(8, radius // 2)
+            lebar_isi = max(1, event.width - (inset * 2))
+            tinggi_isi = max(1, event.height - (inset * 2))
+
+            self.gambar_bentuk_melengkung(
+                kanvas,
+                event.width,
+                event.height,
+                warna,
+                radius,
+                border
+            )
+            kanvas.coords(jendela, inset, inset)
+            kanvas.itemconfigure(
+                jendela,
+                width=lebar_isi,
+                height=tinggi_isi
+            )
+            isi.configure(
+                width=lebar_isi,
+                height=tinggi_isi
+            )
+
+        kanvas.bind("<Configure>", sesuaikan)
+        return pembungkus, isi
 
     def label(
         self,
@@ -458,15 +600,21 @@ class ProgrammingChallengeApp:
             pady=8
         ).pack(side="right")
 
-        hero_container = self.frame(content, self.c["panel"])
-        hero_container.pack(fill="x", pady=(0, 13))
+        hero_outer, hero_container = self.rounded_panel(
+            content,
+            self.c["panel"],
+            radius=20,
+            tinggi=270,
+            border=self.c["border"]
+        )
+        hero_outer.pack(fill="x", pady=(0, 13))
         self.hero_canvas = tk.Canvas(
             hero_container,
             height=250,
             bg=self.c["sidebar"],
             highlightthickness=0
         )
-        self.hero_canvas.pack(fill="x", expand=True)
+        self.hero_canvas.pack(fill="both", expand=True)
         self.hero_start_button = self.button(
             self.hero_canvas,
             "MULAI MISI  →",
@@ -541,13 +689,14 @@ class ProgrammingChallengeApp:
     ):
         selected = self.selected_level == level
         background = self.c["panel2"] if selected else self.c["panel"]
-        card = self.frame(
+        card_outer, card = self.rounded_panel(
             parent,
             background,
-            highlightthickness=1,
-            highlightbackground=color if selected else self.c["border"]
+            radius=18,
+            tinggi=178,
+            border=color if selected else self.c["border"]
         )
-        card.pack(
+        card_outer.pack(
             side="left",
             fill="both",
             expand=True,
@@ -622,18 +771,19 @@ class ProgrammingChallengeApp:
         return data.get("skor_dasar", 0) + data.get("speed_points", 0)
 
     def create_mission_info(self, parent):
-        panel = self.frame(
+        panel_outer, panel = self.rounded_panel(
             parent,
             self.c["panel"],
-            padx=16,
-            pady=11
+            radius=16,
+            tinggi=174
         )
-        panel.pack(
+        panel_outer.pack(
             side="left",
             fill="both",
             expand=True,
             padx=(0, 10)
         )
+        panel.configure(padx=16, pady=11)
         self.label(
             panel,
             "PARAMETER MISI",
@@ -656,15 +806,15 @@ class ProgrammingChallengeApp:
             self.label(row, nilai, 8, self.c["white"], "bold").pack(side="right")
 
     def create_player_status(self, parent):
-        panel = self.frame(
+        panel_outer, panel = self.rounded_panel(
             parent,
             self.c["panel"],
-            width=270,
-            padx=16,
-            pady=11
+            radius=16,
+            tinggi=174,
+            lebar=290
         )
-        panel.pack(side="right", fill="both")
-        panel.pack_propagate(False)
+        panel_outer.pack(side="right", fill="y")
+        panel.configure(padx=16, pady=11)
         self.label(panel, "PROFIL PILOT", 9, self.c["blue"], "bold").pack(
             anchor="w",
             pady=(0, 8)
@@ -963,23 +1113,27 @@ class ProgrammingChallengeApp:
         workspace = self.frame(content)
         workspace.pack(fill="both", expand=True)
 
-        left = self.frame(
+        left_outer, left = self.rounded_panel(
             workspace,
             self.c["panel"],
-            highlightthickness=1,
-            highlightbackground=self.c["border"]
+            radius=18,
+            tinggi=500
         )
-        left.pack(side="left", fill="both", expand=True, padx=(0, 11))
+        left_outer.pack(
+            side="left",
+            fill="both",
+            expand=True,
+            padx=(0, 11)
+        )
 
-        right = self.frame(
+        right_outer, right = self.rounded_panel(
             workspace,
             self.c["panel"],
-            width=420,
-            highlightthickness=1,
-            highlightbackground=self.c["border"]
+            radius=18,
+            tinggi=500,
+            lebar=420
         )
-        right.pack(side="right", fill="both")
-        right.pack_propagate(False)
+        right_outer.pack(side="right", fill="both")
 
         self.build_question_panel(left)
         self.build_answer_panel(right)
@@ -1534,8 +1688,13 @@ class ProgrammingChallengeApp:
             "bold"
         ).pack(anchor="w", pady=(5, 19))
 
-        panel = self.frame(content, self.c["panel"])
-        panel.pack(fill="x")
+        panel_outer, panel = self.rounded_panel(
+            content,
+            self.c["panel"],
+            radius=20,
+            tinggi=270
+        )
+        panel_outer.pack(fill="x")
         self.label(
             panel,
             "TOTAL SKOR AKHIR",
@@ -1574,8 +1733,14 @@ class ProgrammingChallengeApp:
             self.label(blok, judul, 7, self.c["muted"], "bold").pack(pady=(12, 5))
             self.label(blok, str(nilai_stat), 11, self.c["white"], "bold").pack(pady=(0, 12))
 
-        rincian = self.frame(content, self.c["panel"], padx=17, pady=12)
-        rincian.pack(fill="x", pady=(14, 0))
+        rincian_outer, rincian = self.rounded_panel(
+            content,
+            self.c["panel"],
+            radius=15,
+            tinggi=88
+        )
+        rincian_outer.pack(fill="x", pady=(14, 0))
+        rincian.configure(padx=17, pady=12)
         self.label(
             rincian,
             f"Skor dasar: {hasil.get('skor_dasar', 0)}    |    Poin kecepatan: {hasil.get('speed_points', 0)}    |    Rata-rata waktu: {hasil.get('rata_rata_waktu', 0)} detik",
@@ -1640,8 +1805,13 @@ class ProgrammingChallengeApp:
             "bold"
         ).pack(anchor="w", pady=(4, 18))
 
-        table_frame = self.frame(content, self.c["panel"])
-        table_frame.pack(fill="both", expand=True)
+        table_outer, table_frame = self.rounded_panel(
+            content,
+            self.c["panel"],
+            radius=18,
+            tinggi=520
+        )
+        table_outer.pack(fill="both", expand=True)
         table_canvas = tk.Canvas(
             table_frame,
             bg=self.c["panel"],
@@ -1778,8 +1948,14 @@ class ProgrammingChallengeApp:
         ]
 
         for judul, deskripsi, terbuka in pencapaian:
-            card = self.frame(content, self.c["panel"], padx=20, pady=16)
-            card.pack(fill="x", pady=6)
+            card_outer, card = self.rounded_panel(
+                content,
+                self.c["panel"],
+                radius=15,
+                tinggi=86
+            )
+            card_outer.pack(fill="x", pady=6)
+            card.configure(padx=20, pady=12)
             warna = self.c["gold"] if terbuka else self.c["muted"]
             self.label(card, "◆" if terbuka else "◇", 20, warna, "bold").pack(
                 side="left",
@@ -1841,8 +2017,13 @@ class ProgrammingChallengeApp:
             "bold"
         ).pack(anchor="w", pady=(5, 20))
 
-        panel = self.frame(content, self.c["panel"])
-        panel.pack(fill="x")
+        panel_outer, panel = self.rounded_panel(
+            content,
+            self.c["panel"],
+            radius=18,
+            tinggi=350
+        )
+        panel_outer.pack(fill="x")
         self.label(
             panel,
             "PERBATASAN KOSMIK",
