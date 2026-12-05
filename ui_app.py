@@ -1,38 +1,250 @@
 import tkinter as tk
 from tkinter import messagebox
 import time
-from datetime import datetime
 
 from quiz_engine import QuizEngine
 
 
+THEMES = {
+    "dark": {
+        "name": "dark",
+        "background": "#070B16",
+        "sidebar": "#0D1326",
+        "panel": "#131C33",
+        "panel2": "#1B2642",
+        "panel3": "#0A1020",
+        "hover": "#243356",
+        "purple": "#7C5CFF",
+        "purple_hover": "#9075FF",
+        "blue": "#38BDF8",
+        "blue_hover": "#67CEFA",
+        "white": "#F1F5FF",
+        "muted": "#8E9DBB",
+        "gold": "#F4C15D",
+        "green": "#3DD598",
+        "red": "#F0657D",
+        "border": "#243252",
+        "hero_bg": "#0E162B",
+        "hero_ring1": "#192B54",
+        "hero_ring2": "#253B70",
+        "hero_ring3": "#374F8F",
+        "hero_highlight": "#5269A8",
+        "btn_text_dark": "#070B16",
+        "overlay_key": "#010203"
+    },
+    "light": {
+        "name": "light",
+        "background": "#EEF2FA",
+        "sidebar": "#E3EAF7",
+        "panel": "#FFFFFF",
+        "panel2": "#EDF2FC",
+        "panel3": "#F6F8FD",
+        "hover": "#DCE5F7",
+        "purple": "#6D4AFF",
+        "purple_hover": "#5A38EB",
+        "blue": "#0284C7",
+        "blue_hover": "#0369A1",
+        "white": "#141D35",
+        "muted": "#5C6B89",
+        "gold": "#C98A1C",
+        "green": "#159A68",
+        "red": "#DC3D59",
+        "border": "#CFD9EC",
+        "hero_bg": "#15203B",
+        "hero_ring1": "#1F3463",
+        "hero_ring2": "#2E4782",
+        "hero_ring3": "#4360A3",
+        "hero_highlight": "#6480BF",
+        "btn_text_dark": "#FFFFFF",
+        "overlay_key": "#010203"
+    }
+}
+
+
+def draw_smooth_rounded_rect(canvas, x1, y1, x2, y2, radius, fill, outline="", width=1, tag="shape"):
+    """Menggambar persegi panjang melengkung halus menggunakan polygon smooth spline."""
+    canvas.delete(tag)
+    w = max(2, x2 - x1)
+    h = max(2, y2 - y1)
+    r = max(1, min(radius, w / 2, h / 2))
+
+    points = [
+        x1 + r, y1,
+        x2 - r, y1,
+        x2, y1,
+        x2, y1 + r,
+        x2, y2 - r,
+        x2, y2,
+        x2 - r, y2,
+        x1 + r, y2,
+        x1, y2,
+        x1, y2 - r,
+        x1, y1 + r,
+        x1, y1
+    ]
+    canvas.create_polygon(
+        points,
+        smooth=True,
+        splinesteps=36,
+        fill=fill,
+        outline=outline if outline else "",
+        width=width if outline else 0,
+        tags=tag
+    )
+    canvas.tag_lower(tag)
+
+
+class RoundedButton(tk.Canvas):
+    """Tombol kustom melengkung halus dengan dukungan hover, disable, dan pembaruan teks."""
+
+    def __init__(
+        self,
+        parent,
+        text,
+        command=None,
+        bg_color="#7C5CFF",
+        hover_color="#9075FF",
+        fg_color="#FFFFFF",
+        border_color="",
+        radius=12,
+        padx=18,
+        pady=9,
+        font=("Segoe UI", 9, "bold"),
+        width=None,
+        height=None,
+        anchor="center"
+    ):
+        self.parent_bg = parent.cget("bg")
+        super().__init__(
+            parent,
+            bg=self.parent_bg,
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2"
+        )
+        self._text = text
+        self._command = command
+        self._bg_color = bg_color
+        self._hover_color = hover_color
+        self._fg_color = fg_color
+        self._border_color = border_color
+        self._radius = radius
+        self._font = font
+        self._anchor = anchor
+        self._state = "normal"
+        self._hovered = False
+        self._padx = padx
+        self._pady = pady
+
+        # Estimasi ukuran otomatis bila tidak ditentukan
+        temp_label = tk.Label(self, text=text, font=font)
+        req_w = temp_label.winfo_reqwidth() + (padx * 2)
+        req_h = temp_label.winfo_reqheight() + (pady * 2)
+        temp_label.destroy()
+
+        self.configure(
+            width=width if width is not None else req_w,
+            height=height if height is not None else req_h
+        )
+
+        self.bind("<Configure>", self._redraw)
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<ButtonRelease-1>", self._on_click)
+
+    def _redraw(self, event=None):
+        w = self.winfo_width()
+        h = self.winfo_height()
+        if w <= 2 or h <= 2:
+            w = int(self.cget("width"))
+            h = int(self.cget("height"))
+
+        self.delete("all")
+        if self._state == "disabled":
+            fill = self._bg_color
+            fg = "#7A869F"
+        else:
+            fill = self._hover_color if self._hovered else self._bg_color
+            fg = self._fg_color
+
+        draw_smooth_rounded_rect(
+            self, 1, 1, w - 1, h - 1,
+            radius=self._radius,
+            fill=fill,
+            outline=self._border_color,
+            width=1,
+            tag="btn_bg"
+        )
+
+        if self._anchor == "w":
+            tx = self._padx
+            t_anchor = "w"
+        else:
+            tx = w / 2
+            t_anchor = "center"
+
+        self.create_text(
+            tx, h / 2,
+            text=self._text,
+            fill=fg,
+            font=self._font,
+            anchor=t_anchor,
+            tags="btn_text"
+        )
+
+    def _on_enter(self, event=None):
+        if self._state == "normal":
+            self._hovered = True
+            self._redraw()
+
+    def _on_leave(self, event=None):
+        if self._hovered:
+            self._hovered = False
+            self._redraw()
+
+    def _on_click(self, event=None):
+        if self._state == "normal" and callable(self._command):
+            self._command()
+
+    def set_text(self, text):
+        self._text = text
+        self._redraw()
+
+    def set_state(self, state):
+        self._state = state
+        self.configure(cursor="hand2" if state == "normal" else "arrow")
+        if state != "normal":
+            self._hovered = False
+        self._redraw()
+
+    def set_colors(self, bg_color=None, hover_color=None, fg_color=None, border_color=None):
+        if bg_color is not None:
+            self._bg_color = bg_color
+        if hover_color is not None:
+            self._hover_color = hover_color
+        if fg_color is not None:
+            self._fg_color = fg_color
+        if border_color is not None:
+            self._border_color = border_color
+        self._redraw()
+
+
 class ProgrammingChallengeApp:
+    MAX_HINTS = 3
+
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("PyChallenge | Perbatasan Kosmik")
         self.root.geometry("1440x900")
-        self.root.minsize(1100, 740)
-        self.root.configure(bg="#080B18")
+        self.root.minsize(1140, 740)
         self.root.bind("<F11>", self.toggle_fullscreen)
         self.root.bind("<Escape>", self.exit_fullscreen)
         self.root.bind("<Control-Return>", self.submit_shortcut)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
-        self.colors = {
-            "background": "#080B18",
-            "sidebar": "#10182C",
-            "panel": "#151F38",
-            "panel2": "#1C2945",
-            "panel3": "#0C1224",
-            "purple": "#8B5CF6",
-            "blue": "#38BDF8",
-            "white": "#F3F5FF",
-            "muted": "#A0AEC7",
-            "gold": "#F5C96A",
-            "green": "#51D6A0",
-            "red": "#F16F83",
-            "border": "#293653"
-        }
+        self.theme_mode = "dark"
+        self.colors = dict(THEMES[self.theme_mode])
+        self.root.configure(bg=self.c["background"])
 
         self.engine = None
         self.username = ""
@@ -48,6 +260,7 @@ class ProgrammingChallengeApp:
         self.speed_points = 0
         self.correct_answers = 0
         self.streak = 0
+        self.hints_used = 0
 
         self.question_start_time = 0.0
         self.timer_job = None
@@ -56,18 +269,20 @@ class ProgrammingChallengeApp:
         self.submitting = False
         self.result_saved = False
         self.fullscreen = False
+        self.current_page = "dashboard"
 
         self.selected_answer = tk.StringVar(value="")
         self.option_buttons = []
         self.answer_editor = None
         self.output_widget = None
-        self.feedback_label = None
         self.submit_button = None
         self.test_button = None
         self.hint_button = None
+        self.reset_button = None
         self.hero_canvas = None
         self.hero_start_button = None
         self.quiz_status_label = None
+        self.active_popup = None
 
         self.show_dashboard()
 
@@ -84,16 +299,37 @@ class ProgrammingChallengeApp:
         self.stop_transition()
         self.root.destroy()
 
+    def toggle_theme(self):
+        self.theme_mode = "light" if self.theme_mode == "dark" else "dark"
+        self.colors = dict(THEMES[self.theme_mode])
+        self.root.configure(bg=self.c["background"])
+
+        if self.current_page == "dashboard":
+            self.show_dashboard()
+        elif self.current_page == "quiz":
+            saved_code = self.ambil_jawaban() if self.level != "noob" else None
+            self.show_quiz_page(preserve_code=saved_code)
+        elif self.current_page == "leaderboard":
+            self.show_leaderboard()
+        elif self.current_page == "achievement":
+            self.show_achievement()
+        elif self.current_page == "about":
+            self.show_about()
+
     def toggle_fullscreen(self, event=None):
         self.fullscreen = not self.fullscreen
         self.root.attributes("-fullscreen", self.fullscreen)
 
     def exit_fullscreen(self, event=None):
+        if self.active_popup is not None and self.active_popup.winfo_exists():
+            self.active_popup.destroy()
+            self.active_popup = None
+            return
         self.fullscreen = False
         self.root.attributes("-fullscreen", False)
 
     def submit_shortcut(self, event=None):
-        if self.game_active and not self.submitting and self.level != "noob":
+        if self.game_active and not self.submitting:
             self.submit_answer()
 
     def stop_timer(self):
@@ -107,6 +343,9 @@ class ProgrammingChallengeApp:
             self.transition_job = None
 
     def clear_screen(self):
+        if self.active_popup is not None and self.active_popup.winfo_exists():
+            self.active_popup.destroy()
+            self.active_popup = None
         for widget in self.root.winfo_children():
             widget.destroy()
 
@@ -117,92 +356,17 @@ class ProgrammingChallengeApp:
             **kwargs
         )
 
-    def gambar_bentuk_melengkung(self, canvas, lebar, tinggi, warna, radius, border):
-        canvas.delete("bentuk_melengkung")
-
-        x1 = 1
-        y1 = 1
-        x2 = max(x1 + 2, lebar - 1)
-        y2 = max(y1 + 2, tinggi - 1)
-        radius = max(1, min(radius, (x2 - x1) // 2, (y2 - y1) // 2))
-        diameter = radius * 2
-        tag = "bentuk_melengkung"
-
-        canvas.create_rectangle(
-            x1 + radius, y1, x2 - radius, y2,
-            fill=warna, outline="", tags=tag
-        )
-        canvas.create_rectangle(
-            x1, y1 + radius, x2, y2 - radius,
-            fill=warna, outline="", tags=tag
-        )
-
-        sudut = [
-            (x1, y1, x1 + diameter, y1 + diameter, 90),
-            (x2 - diameter, y1, x2, y1 + diameter, 0),
-            (x2 - diameter, y2 - diameter, x2, y2, 270),
-            (x1, y2 - diameter, x1 + diameter, y2, 180)
-        ]
-
-        for ax1, ay1, ax2, ay2, mulai in sudut:
-            canvas.create_arc(
-                ax1, ay1, ax2, ay2,
-                start=mulai,
-                extent=90,
-                style="pieslice",
-                fill=warna,
-                outline=warna,
-                tags=tag
-            )
-
-        if border:
-            garis_sudut = [
-                (x1, y1, x1 + diameter, y1 + diameter, 90),
-                (x2 - diameter, y1, x2, y1 + diameter, 0),
-                (x2 - diameter, y2 - diameter, x2, y2, 270),
-                (x1, y2 - diameter, x1 + diameter, y2, 180)
-            ]
-            for ax1, ay1, ax2, ay2, mulai in garis_sudut:
-                canvas.create_arc(
-                    ax1, ay1, ax2, ay2,
-                    start=mulai,
-                    extent=90,
-                    style="arc",
-                    outline=border,
-                    width=1,
-                    tags=tag
-                )
-
-            canvas.create_line(
-                x1 + radius, y1, x2 - radius, y1,
-                fill=border, width=1, tags=tag
-            )
-            canvas.create_line(
-                x1 + radius, y2, x2 - radius, y2,
-                fill=border, width=1, tags=tag
-            )
-            canvas.create_line(
-                x1, y1 + radius, x1, y2 - radius,
-                fill=border, width=1, tags=tag
-            )
-            canvas.create_line(
-                x2, y1 + radius, x2, y2 - radius,
-                fill=border, width=1, tags=tag
-            )
-
-        canvas.tag_lower(tag)
-
     def rounded_panel(
         self,
         parent,
         warna=None,
-        radius=18,
-        tinggi=180,
+        radius=20,
+        tinggi=None,
         lebar=None,
         border=None
     ):
         warna = warna or self.c["panel"]
-        border = border or self.c["border"]
+        border = border if border is not None else self.c["border"]
         warna_latar = parent.cget("bg")
 
         pembungkus = tk.Frame(parent, bg=warna_latar)
@@ -227,23 +391,26 @@ class ProgrammingChallengeApp:
         isi = tk.Frame(kanvas, bg=warna)
         isi.pack_propagate(False)
         jendela = kanvas.create_window(
-            (radius // 2, radius // 2),
+            (10, 10),
             window=isi,
             anchor="nw"
         )
 
         def sesuaikan(event):
-            inset = max(8, radius // 2)
+            inset = max(8, int(radius * 0.45))
             lebar_isi = max(1, event.width - (inset * 2))
             tinggi_isi = max(1, event.height - (inset * 2))
 
-            self.gambar_bentuk_melengkung(
+            draw_smooth_rounded_rect(
                 kanvas,
-                event.width,
-                event.height,
-                warna,
-                radius,
-                border
+                1, 1,
+                event.width - 1,
+                event.height - 1,
+                radius=radius,
+                fill=warna,
+                outline=border,
+                width=1,
+                tag="panel_bg"
             )
             kanvas.coords(jendela, inset, inset)
             kanvas.itemconfigure(
@@ -283,26 +450,41 @@ class ProgrammingChallengeApp:
         command,
         color=None,
         text_color=None,
-        **kwargs
+        hover_color=None,
+        border_color="",
+        radius=12,
+        padx=18,
+        pady=9,
+        font=("Segoe UI", 9, "bold"),
+        width=None,
+        height=None,
+        anchor="center"
     ):
-        options = {
-            "bg": color or self.c["purple"],
-            "fg": text_color or self.c["white"],
-            "activebackground": self.c["blue"],
-            "activeforeground": self.c["background"],
-            "font": ("Segoe UI", 10, "bold"),
-            "relief": "flat",
-            "bd": 0,
-            "padx": 18,
-            "pady": 11,
-            "cursor": "hand2"
-        }
-        options.update(kwargs)
-        return tk.Button(
+        bg = color or self.c["purple"]
+        if hover_color is None:
+            if bg == self.c["purple"]:
+                hover_color = self.c["purple_hover"]
+            elif bg == self.c["blue"]:
+                hover_color = self.c["blue_hover"]
+            else:
+                hover_color = self.c["hover"]
+
+        fg = text_color or ("#FFFFFF" if bg == self.c["purple"] else self.c["white"])
+        return RoundedButton(
             parent,
             text=text,
             command=command,
-            **options
+            bg_color=bg,
+            hover_color=hover_color,
+            fg_color=fg,
+            border_color=border_color,
+            radius=radius,
+            padx=padx,
+            pady=pady,
+            font=font,
+            width=width,
+            height=height,
+            anchor=anchor
         )
 
     def entry(self, parent, **kwargs):
@@ -311,23 +493,150 @@ class ProgrammingChallengeApp:
             bg=self.c["panel3"],
             fg=self.c["white"],
             insertbackground=self.c["blue"],
-            font=("Segoe UI", 12),
+            font=("Segoe UI", 11),
             relief="flat",
             bd=0,
             **kwargs
         )
 
+    def center_window(self, window, width, height):
+        self.root.update_idletasks()
+        root_x = self.root.winfo_rootx()
+        root_y = self.root.winfo_rooty()
+        root_w = self.root.winfo_width()
+        root_h = self.root.winfo_height()
+
+        if root_w < 200 or root_h < 200:
+            screen_w = self.root.winfo_screenwidth()
+            screen_h = self.root.winfo_screenheight()
+            x = (screen_w - width) // 2
+            y = (screen_h - height) // 2
+        else:
+            x = root_x + (root_w - width) // 2
+            y = root_y + (root_h - height) // 2
+
+        window.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
+
+    def create_cosmic_popup(self, width, height, title_badge, title_text, accent_color=None):
+        """Membuat pop-up frameless melengkung bergaya Galaxy Cosmic di tengah layar dengan tombol X."""
+        if self.active_popup is not None and self.active_popup.winfo_exists():
+            self.active_popup.destroy()
+
+        accent = accent_color or self.c["blue"]
+        dialog = tk.Toplevel(self.root)
+        dialog.overrideredirect(True)
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        # Transparansi sudut luar (Windows/beberapa Linux WM)
+        transparent_key = self.c["overlay_key"]
+        dialog.configure(bg=transparent_key)
+        try:
+            dialog.attributes("-transparentcolor", transparent_key)
+        except tk.TclError:
+            dialog.configure(bg=self.c["background"])
+            transparent_key = self.c["background"]
+
+        self.center_window(dialog, width, height)
+        self.active_popup = dialog
+
+        canvas = tk.Canvas(
+            dialog,
+            width=width,
+            height=height,
+            bg=transparent_key,
+            highlightthickness=0,
+            bd=0
+        )
+        canvas.pack(fill="both", expand=True)
+
+        draw_smooth_rounded_rect(
+            canvas,
+            2, 2, width - 2, height - 2,
+            radius=24,
+            fill=self.c["sidebar"],
+            outline=accent,
+            width=2,
+            tag="popup_bg"
+        )
+
+        # Dekorasi bintang kosmik halus di bagian atas pop-up
+        for i in range(18):
+            sx = 20 + (i * 59) % (width - 40)
+            sy = 14 + (i * 23) % 52
+            sr = 1 if i % 3 else 2
+            col = accent if i % 4 == 0 else self.c["muted"]
+            canvas.create_oval(sx - sr, sy - sr, sx + sr, sy + sr, fill=col, outline="")
+
+        body = tk.Frame(canvas, bg=self.c["sidebar"])
+        canvas.create_window(
+            18, 16,
+            window=body,
+            anchor="nw",
+            width=width - 36,
+            height=height - 32
+        )
+
+        # Header pop-up + tombol X
+        header = self.frame(body, self.c["sidebar"])
+        header.pack(fill="x", pady=(2, 12))
+
+        title_wrap = self.frame(header, self.c["sidebar"])
+        title_wrap.pack(side="left", fill="x", expand=True)
+        self.label(title_wrap, title_badge, 8, accent, "bold").pack(anchor="w")
+        self.label(title_wrap, title_text, 17, self.c["white"], "bold").pack(anchor="w", pady=(2, 0))
+
+        def close_popup():
+            if dialog.winfo_exists():
+                dialog.destroy()
+            self.active_popup = None
+
+        close_btn = self.button(
+            header,
+            "✕",
+            close_popup,
+            color=self.c["panel2"],
+            hover_color=self.c["red"],
+            text_color=self.c["white"],
+            radius=10,
+            padx=10,
+            pady=4,
+            font=("Segoe UI", 10, "bold"),
+            width=34,
+            height=34
+        )
+        close_btn.pack(side="right", anchor="n")
+
+        self.frame(body, self.c["border"], height=1).pack(fill="x", pady=(0, 14))
+
+        # Fitur drag pop-up dari area header
+        drag_data = {"x": 0, "y": 0}
+
+        def start_drag(event):
+            drag_data["x"] = event.x
+            drag_data["y"] = event.y
+
+        def do_drag(event):
+            nx = dialog.winfo_x() + (event.x - drag_data["x"])
+            ny = dialog.winfo_y() + (event.y - drag_data["y"])
+            dialog.geometry(f"+{nx}+{ny}")
+
+        header.bind("<ButtonPress-1>", start_drag)
+        header.bind("<B1-Motion>", do_drag)
+
+        return dialog, body, close_popup
+
     def buat_sidebar(self, parent, aktif="beranda"):
         sidebar = self.frame(
             parent,
             self.c["sidebar"],
-            width=225
+            width=232
         )
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
 
         brand = self.frame(sidebar, self.c["sidebar"])
-        brand.pack(fill="x", padx=20, pady=(28, 30))
+        brand.pack(fill="x", padx=20, pady=(26, 26))
 
         logo = self.frame(brand, self.c["sidebar"])
         logo.pack(anchor="w")
@@ -339,16 +648,16 @@ class ProgrammingChallengeApp:
             bg=self.c["sidebar"],
             highlightthickness=0
         )
-        logo_canvas.pack(side="left", padx=(0, 9))
+        logo_canvas.pack(side="left", padx=(0, 10))
         logo_canvas.create_oval(4, 4, 34, 34, outline=self.c["blue"], width=2)
-        logo_canvas.create_oval(9, 9, 29, 29, outline=self.c["purple"], width=2)
-        logo_canvas.create_oval(17, 17, 23, 23, fill=self.c["gold"], outline="")
-        logo_canvas.create_line(1, 19, 37, 19, fill=self.c["blue"], width=1)
+        logo_canvas.create_oval(10, 10, 28, 28, outline=self.c["purple"], width=2)
+        logo_canvas.create_oval(16, 16, 22, 22, fill=self.c["gold"], outline="")
+        logo_canvas.create_line(2, 19, 36, 19, fill=self.c["blue"], width=1)
 
         brand_text = self.frame(logo, self.c["sidebar"])
         brand_text.pack(side="left")
-        self.label(brand_text, "PYCHALLENGE", 15, self.c["white"], "bold").pack(anchor="w")
-        self.label(brand_text, "PERBATASAN KOSMIK", 7, self.c["blue"], "bold").pack(anchor="w", pady=(3, 0))
+        self.label(brand_text, "PYCHALLENGE", 14, self.c["white"], "bold").pack(anchor="w")
+        self.label(brand_text, "PERBATASAN KOSMIK", 7, self.c["blue"], "bold").pack(anchor="w", pady=(2, 0))
 
         self.label(
             sidebar,
@@ -356,7 +665,7 @@ class ProgrammingChallengeApp:
             8,
             self.c["muted"],
             "bold"
-        ).pack(anchor="w", padx=22, pady=(0, 12))
+        ).pack(anchor="w", padx=22, pady=(0, 10))
 
         navigasi = [
             ("beranda", "◈", "Beranda", self.show_dashboard),
@@ -368,34 +677,47 @@ class ProgrammingChallengeApp:
 
         for key, simbol, judul, perintah in navigasi:
             terpilih = key == aktif
-            tombol = tk.Button(
+            nav_btn = self.button(
                 sidebar,
-                text=f"{simbol}     {judul}",
-                command=perintah,
-                bg=self.c["panel"] if terpilih else self.c["sidebar"],
-                fg=self.c["blue"] if terpilih else self.c["muted"],
-                activebackground=self.c["panel2"],
-                activeforeground=self.c["white"],
-                font=("Segoe UI", 10, "bold" if terpilih else "normal"),
-                anchor="w",
-                padx=18,
-                pady=12,
-                relief="flat",
-                bd=0,
-                cursor="hand2"
+                f"{simbol}    {judul}",
+                perintah,
+                color=self.c["panel"] if terpilih else self.c["sidebar"],
+                hover_color=self.c["panel2"],
+                text_color=self.c["blue"] if terpilih else self.c["muted"],
+                border_color=self.c["purple"] if terpilih else "",
+                radius=12,
+                padx=16,
+                pady=10,
+                font=("Segoe UI", 9, "bold" if terpilih else "normal"),
+                width=206,
+                height=42,
+                anchor="w"
             )
-            tombol.pack(fill="x", padx=10, pady=3)
-            if terpilih:
-                tombol.configure(
-                    highlightthickness=1,
-                    highlightbackground=self.c["purple"]
-                )
+            nav_btn.pack(padx=12, pady=3)
 
         self.frame(sidebar, self.c["border"], height=1).pack(
             fill="x",
             padx=20,
-            pady=22
+            pady=18
         )
+
+        # Toggle Mode Gelap / Terang
+        mode_text = "☀  MODE TERANG" if self.theme_mode == "dark" else "☾  MODE GELAP"
+        self.button(
+            sidebar,
+            mode_text,
+            self.toggle_theme,
+            color=self.c["panel"],
+            hover_color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"],
+            radius=12,
+            padx=14,
+            pady=9,
+            font=("Segoe UI", 8, "bold"),
+            width=206,
+            height=38
+        ).pack(padx=12, pady=(0, 16))
 
         self.label(sidebar, "STATUS GALAKSI", 8, self.c["muted"], "bold").pack(
             anchor="w",
@@ -403,38 +725,39 @@ class ProgrammingChallengeApp:
         )
 
         status = self.frame(sidebar, self.c["sidebar"])
-        status.pack(fill="x", padx=22, pady=(10, 0))
+        status.pack(fill="x", padx=22, pady=(8, 0))
         self.label(status, "●", 9, self.c["green"]).pack(side="left")
         self.label(status, "SISTEM AKTIF", 8, self.c["green"], "bold").pack(
             side="left",
             padx=7
         )
 
-        player = self.frame(
+        player_outer, player = self.rounded_panel(
             sidebar,
             self.c["panel"],
-            padx=13,
-            pady=12
+            radius=14,
+            tinggi=78,
+            border=self.c["border"]
         )
-        player.pack(side="bottom", fill="x", padx=12, pady=14)
-        self.label(player, "PILOT SAAT INI", 7, self.c["muted"], "bold").pack(anchor="w")
+        player_outer.pack(side="bottom", fill="x", padx=12, pady=14)
+        self.label(player, "PILOT SAAT INI", 7, self.c["muted"], "bold").pack(anchor="w", padx=6, pady=(2, 0))
         self.label(
             player,
             self.username if self.username else "PILOT TAMU",
             10,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(5, 2))
-        self.label(player, "KELAS PENJELAJAH", 7, self.c["blue"]).pack(anchor="w")
+        ).pack(anchor="w", padx=6, pady=(3, 1))
+        self.label(player, "KELAS PENJELAJAH", 7, self.c["blue"]).pack(anchor="w", padx=6)
 
         return sidebar
 
-    def gambar_bintang(self, canvas, lebar, tinggi, jumlah=90):
+    def gambar_bintang(self, canvas, lebar, tinggi, jumlah=85):
         for indeks in range(jumlah):
             x = (indeks * 137 + 29) % max(1, lebar)
             y = (indeks * 83 + 17) % max(1, tinggi)
             radius = 1 if indeks % 4 else 2
-            warna = [self.c["blue"], self.c["white"], self.c["muted"]][indeks % 3]
+            warna = ["#38BDF8", "#F1F5FF", "#8E9DBB"][indeks % 3]
             canvas.create_oval(
                 x - radius,
                 y - radius,
@@ -450,99 +773,96 @@ class ProgrammingChallengeApp:
             return
 
         lebar = max(canvas.winfo_width(), 700)
-        tinggi = max(canvas.winfo_height(), 250)
+        tinggi = max(canvas.winfo_height(), 245)
         canvas.delete("all")
-        canvas.create_rectangle(0, 0, lebar, tinggi, fill="#10182C", outline="")
-        self.gambar_bintang(canvas, lebar, tinggi, 100)
+        canvas.create_rectangle(0, 0, lebar, tinggi, fill=self.c["hero_bg"], outline="")
+        self.gambar_bintang(canvas, lebar, tinggi, 90)
 
+        # Planet kosmik halus
         canvas.create_oval(
-            lebar * 0.56, tinggi * 0.10,
-            lebar * 1.05, tinggi * 1.28,
-            fill="#172B55", outline=""
+            lebar * 0.58, tinggi * 0.08,
+            lebar * 1.04, tinggi * 1.24,
+            fill=self.c["hero_ring1"], outline=""
         )
         canvas.create_oval(
-            lebar * 0.61, tinggi * 0.19,
-            lebar * 1.00, tinggi * 1.16,
-            fill="#263A72", outline=""
+            lebar * 0.63, tinggi * 0.18,
+            lebar * 0.99, tinggi * 1.12,
+            fill=self.c["hero_ring2"], outline=""
         )
         canvas.create_oval(
-            lebar * 0.67, tinggi * 0.27,
-            lebar * 0.94, tinggi * 0.93,
-            fill="#394D94", outline=""
+            lebar * 0.68, tinggi * 0.26,
+            lebar * 0.94, tinggi * 0.90,
+            fill=self.c["hero_ring3"], outline=""
         )
         canvas.create_oval(
-            lebar * 0.70, tinggi * 0.28,
-            lebar * 0.81, tinggi * 0.49,
-            fill="#5364A8", outline=""
+            lebar * 0.71, tinggi * 0.29,
+            lebar * 0.81, tinggi * 0.48,
+            fill=self.c["hero_highlight"], outline=""
         )
         canvas.create_oval(
             lebar * 0.57, tinggi * 0.42,
-            lebar * 1.02, tinggi * 0.76,
-            outline=self.c["purple"], width=3
+            lebar * 1.02, tinggi * 0.75,
+            outline="#7C5CFF", width=2
         )
         canvas.create_oval(
             lebar * 0.54, tinggi * 0.38,
-            lebar * 1.05, tinggi * 0.80,
-            outline=self.c["blue"], width=1
-        )
-        canvas.create_oval(
-            lebar * 0.06, tinggi * 0.80,
-            lebar * 0.25, tinggi * 1.22,
-            fill="#202B57", outline=""
+            lebar * 1.05, tinggi * 0.79,
+            outline="#38BDF8", width=1
         )
 
         canvas.create_text(
-            35, 36,
+            34, 34,
             text="MISI BARU TERSEDIA",
-            fill=self.c["gold"],
+            fill="#F4C15D",
             font=("Segoe UI", 9, "bold"),
             anchor="w"
         )
         canvas.create_text(
-            35, 81,
+            34, 78,
             text="JELAJAHI SEMESTA",
-            fill=self.c["white"],
-            font=("Segoe UI", 27, "bold"),
+            fill="#F1F5FF",
+            font=("Segoe UI", 26, "bold"),
             anchor="w"
         )
         canvas.create_text(
-            35, 120,
+            34, 116,
             text="PYTHON",
-            fill=self.c["blue"],
-            font=("Segoe UI", 27, "bold"),
+            fill="#38BDF8",
+            font=("Segoe UI", 26, "bold"),
             anchor="w"
         )
         canvas.create_text(
-            37, 161,
+            36, 155,
             text="Racik kode, taklukkan tantangan, dan jelajahi galaksi pemrograman.",
-            fill=self.c["muted"],
+            fill="#B7C4DF",
             font=("Segoe UI", 10),
             anchor="w"
         )
         canvas.create_text(
-            37, 181,
+            36, 175,
             text="Buktikan kemampuanmu dan jadilah penjelajah kode terbaik.",
-            fill=self.c["muted"],
+            fill="#B7C4DF",
             font=("Segoe UI", 10),
             anchor="w"
         )
         canvas.create_window(
-            112,
-            tinggi - 37,
+            128,
+            tinggi - 36,
             window=self.hero_start_button,
             width=190,
-            height=38
+            height=40
         )
         canvas.create_text(
-            lebar - 25,
-            tinggi - 17,
+            lebar - 24,
+            tinggi - 16,
             text="SEKTOR 07  /  PERBATASAN GALAKSI",
-            fill=self.c["muted"],
+            fill="#8E9DBB",
             font=("Consolas", 8),
             anchor="e"
         )
 
     def show_dashboard(self):
+        self.current_page = "dashboard"
         self.game_active = False
         self.submitting = False
         self.stop_timer()
@@ -580,7 +900,7 @@ class ProgrammingChallengeApp:
             22,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(3, 0))
+        ).pack(anchor="w", pady=(2, 0))
 
         right_top = self.frame(topbar)
         right_top.pack(side="right")
@@ -590,28 +910,32 @@ class ProgrammingChallengeApp:
             9,
             self.c["green"],
             "bold"
-        ).pack(side="left", padx=(0, 16))
+        ).pack(side="left", padx=(0, 14))
         self.button(
             right_top,
             "LAYAR PENUH",
             self.toggle_fullscreen,
-            self.c["panel2"],
-            self.c["white"],
-            pady=8
+            color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"],
+            radius=12,
+            padx=14,
+            pady=7,
+            font=("Segoe UI", 8, "bold")
         ).pack(side="right")
 
         hero_outer, hero_container = self.rounded_panel(
             content,
-            self.c["panel"],
-            radius=20,
-            tinggi=270,
+            self.c["hero_bg"],
+            radius=22,
+            tinggi=264,
             border=self.c["border"]
         )
-        hero_outer.pack(fill="x", pady=(0, 13))
+        hero_outer.pack(fill="x", pady=(0, 14))
         self.hero_canvas = tk.Canvas(
             hero_container,
-            height=250,
-            bg=self.c["sidebar"],
+            height=244,
+            bg=self.c["hero_bg"],
             highlightthickness=0
         )
         self.hero_canvas.pack(fill="both", expand=True)
@@ -619,9 +943,15 @@ class ProgrammingChallengeApp:
             self.hero_canvas,
             "MULAI MISI  →",
             self.show_start_dialog,
-            self.c["purple"],
-            self.c["white"],
-            pady=8
+            color=self.c["purple"],
+            hover_color=self.c["purple_hover"],
+            text_color="#FFFFFF",
+            radius=14,
+            padx=20,
+            pady=8,
+            font=("Segoe UI", 9, "bold"),
+            width=190,
+            height=40
         )
         self.hero_canvas.bind("<Configure>", self.gambar_hero)
 
@@ -650,7 +980,7 @@ class ProgrammingChallengeApp:
             "PLANET NOVA",
             "PEMULA",
             "Pelajari dasar Python dan logika pemrograman.",
-            "#51D6A0",
+            self.c["green"],
             "N"
         )
         self.create_planet_card(
@@ -659,7 +989,7 @@ class ProgrammingChallengeApp:
             "PLANET ORION",
             "MENENGAH",
             "Tantang pemahaman sintaks, perulangan, dan logika.",
-            "#38BDF8",
+            self.c["blue"],
             "O"
         )
         self.create_planet_card(
@@ -668,8 +998,9 @@ class ProgrammingChallengeApp:
             "PLANET ABYSS",
             "LANJUTAN",
             "Selesaikan algoritma dan tantangan fungsi Python.",
-            "#A78BFA",
-            "A"
+            self.c["purple"],
+            "A",
+            is_last=True
         )
 
         bottom = self.frame(content)
@@ -685,42 +1016,43 @@ class ProgrammingChallengeApp:
         difficulty,
         description,
         color,
-        symbol
+        symbol,
+        is_last=False
     ):
         selected = self.selected_level == level
         background = self.c["panel2"] if selected else self.c["panel"]
         card_outer, card = self.rounded_panel(
             parent,
             background,
-            radius=18,
-            tinggi=178,
+            radius=20,
+            tinggi=182,
             border=color if selected else self.c["border"]
         )
         card_outer.pack(
             side="left",
             fill="both",
             expand=True,
-            padx=(0, 11)
+            padx=(0, 0 if is_last else 12)
         )
 
         top = self.frame(card, background)
-        top.pack(fill="x", padx=15, pady=(9, 2))
+        top.pack(fill="x", padx=12, pady=(6, 2))
         planet_canvas = tk.Canvas(
             top,
-            width=48,
-            height=48,
+            width=46,
+            height=46,
             bg=background,
             highlightthickness=0
         )
         planet_canvas.pack(side="left")
-        planet_canvas.create_oval(4, 4, 44, 44, outline=color, width=2)
-        planet_canvas.create_oval(9, 9, 39, 39, fill=color, outline="")
-        planet_canvas.create_oval(15, 13, 24, 22, fill="#FFFFFF", outline="")
+        planet_canvas.create_oval(3, 3, 43, 43, outline=color, width=2)
+        planet_canvas.create_oval(8, 8, 38, 38, fill=color, outline="")
+        planet_canvas.create_oval(14, 12, 22, 20, fill="#FFFFFF", outline="")
         planet_canvas.create_text(
-            24, 29,
+            23, 28,
             text=symbol,
-            fill="#10182C",
-            font=("Segoe UI", 12, "bold")
+            fill="#0D1326",
+            font=("Segoe UI", 11, "bold")
         )
 
         planet_text = self.frame(top, background)
@@ -729,36 +1061,39 @@ class ProgrammingChallengeApp:
         self.label(
             planet_text,
             level.upper(),
-            16,
+            15,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(3, 0))
+        ).pack(anchor="w", pady=(2, 0))
 
         self.label(card, difficulty, 7, color, "bold").pack(
             anchor="w",
-            padx=16,
-            pady=(2, 4)
+            padx=14,
+            pady=(4, 2)
         )
         self.label(
             card,
             description,
             9,
             self.c["muted"],
-            wraplength=250,
+            wraplength=245,
             justify="left"
-        ).pack(anchor="w", padx=16, pady=(0, 7))
+        ).pack(anchor="w", padx=14, pady=(0, 8))
 
         teks_tombol = "DIPILIH  ✓" if selected else "PILIH PLANET  →"
         self.button(
             card,
             teks_tombol,
             lambda value=level: self.select_level(value),
-            color if selected else self.c["panel"],
-            "#080B18" if selected else color,
-            font=("Segoe UI", 8, "bold"),
-            padx=10,
-            pady=7
-        ).pack(anchor="w", padx=15, pady=(0, 9))
+            color=color if selected else self.c["panel"],
+            hover_color=color if selected else self.c["hover"],
+            text_color="#070B16" if selected else color,
+            border_color="" if selected else color,
+            radius=10,
+            padx=14,
+            pady=6,
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w", padx=14, pady=(0, 6))
 
     def select_level(self, level):
         self.selected_level = level
@@ -774,16 +1109,16 @@ class ProgrammingChallengeApp:
         panel_outer, panel = self.rounded_panel(
             parent,
             self.c["panel"],
-            radius=16,
+            radius=18,
             tinggi=174
         )
         panel_outer.pack(
             side="left",
             fill="both",
             expand=True,
-            padx=(0, 10)
+            padx=(0, 12)
         )
-        panel.configure(padx=16, pady=11)
+        panel.configure(padx=12, pady=8)
         self.label(
             panel,
             "PARAMETER MISI",
@@ -796,8 +1131,8 @@ class ProgrammingChallengeApp:
             ("JUMLAH SOAL", "05"),
             ("DURASI MISI", "05:00"),
             ("NYAWA AWAL", "02"),
-            ("JAWABAN BENAR", "+20 DETIK"),
-            ("JAWABAN SALAH", "-1 NYAWA")
+            ("BATAS PETUNJUK", f"0{self.MAX_HINTS} / LEVEL"),
+            ("JAWABAN BENAR / SALAH", "+20 DETIK  /  -1 NYAWA")
         ]
         for judul, nilai in info:
             row = self.frame(panel, self.c["panel"])
@@ -809,12 +1144,12 @@ class ProgrammingChallengeApp:
         panel_outer, panel = self.rounded_panel(
             parent,
             self.c["panel"],
-            radius=16,
+            radius=18,
             tinggi=174,
-            lebar=290
+            lebar=300
         )
         panel_outer.pack(side="right", fill="y")
-        panel.configure(padx=16, pady=11)
+        panel.configure(padx=12, pady=8)
         self.label(panel, "PROFIL PILOT", 9, self.c["blue"], "bold").pack(
             anchor="w",
             pady=(0, 8)
@@ -858,24 +1193,13 @@ class ProgrammingChallengeApp:
             ).pack(side="right")
 
     def show_start_dialog(self):
-        dialog = tk.Toplevel(self.root)
-        dialog.title("Mulai Misi")
-        dialog.geometry("470x510")
-        dialog.resizable(False, False)
-        dialog.configure(bg=self.c["sidebar"])
-        dialog.transient(self.root)
-        dialog.grab_set()
-
-        content = self.frame(dialog, self.c["sidebar"])
-        content.pack(fill="both", expand=True, padx=28, pady=25)
-        self.label(content, "INISIASI MISI", 9, self.c["gold"], "bold").pack(anchor="w")
-        self.label(
-            content,
-            "Siapkan diri untuk peluncuran",
-            21,
-            self.c["white"],
-            "bold"
-        ).pack(anchor="w", pady=(5, 24))
+        dialog, content, close_popup = self.create_cosmic_popup(
+            width=470,
+            height=495,
+            title_badge="INISIASI MISI KOSMIK",
+            title_text="Siapkan Diri untuk Peluncuran",
+            accent_color=self.c["purple"]
+        )
 
         self.label(
             content,
@@ -883,10 +1207,24 @@ class ProgrammingChallengeApp:
             8,
             self.c["muted"],
             "bold"
-        ).pack(anchor="w", pady=(0, 7))
-        username_entry = self.entry(content)
-        username_entry.pack(fill="x", ipady=12)
+        ).pack(anchor="w", pady=(2, 6))
+
+        entry_outer, entry_wrap = self.rounded_panel(
+            content,
+            self.c["panel3"],
+            radius=12,
+            tinggi=46,
+            border=self.c["border"]
+        )
+        entry_outer.pack(fill="x")
+        username_entry = self.entry(entry_wrap)
+        if self.username:
+            username_entry.insert(0, self.username)
+        username_entry.pack(fill="both", expand=True, padx=8, pady=2)
         username_entry.focus_set()
+
+        error_label = self.label(content, "", 8, self.c["red"], "bold")
+        error_label.pack(anchor="w", pady=(4, 6))
 
         self.label(
             content,
@@ -894,63 +1232,80 @@ class ProgrammingChallengeApp:
             8,
             self.c["muted"],
             "bold"
-        ).pack(anchor="w", pady=(22, 10))
+        ).pack(anchor="w", pady=(4, 8))
 
         level_var = tk.StringVar(value=self.selected_level)
         options = [
-            ("noob", "PLANET NOVA — PEMULA", self.c["green"]),
-            ("pro", "PLANET ORION — MENENGAH", self.c["blue"]),
-            ("hacker", "PLANET ABYSS — LANJUTAN", self.c["purple"])
+            ("noob", "PLANET NOVA  —  PEMULA", self.c["green"]),
+            ("pro", "PLANET ORION  —  MENENGAH", self.c["blue"]),
+            ("hacker", "PLANET ABYSS  —  LANJUTAN", self.c["purple"])
         ]
-        for value, title, color in options:
-            row = self.frame(content, self.c["panel"])
-            row.pack(fill="x", pady=4)
-            tk.Radiobutton(
-                row,
-                text=title,
-                variable=level_var,
-                value=value,
-                bg=self.c["panel"],
-                fg=color,
-                selectcolor=self.c["panel3"],
-                activebackground=self.c["panel"],
-                activeforeground=color,
-                font=("Segoe UI", 9, "bold"),
-                anchor="w",
-                padx=12,
-                pady=10
-            ).pack(fill="x")
 
-        def launch():
+        option_rows = {}
+
+        def select_opt(val):
+            level_var.set(val)
+            for k, (btn, col) in option_rows.items():
+                is_sel = k == val
+                btn.set_colors(
+                    bg_color=self.c["panel2"] if is_sel else self.c["panel"],
+                    hover_color=self.c["hover"],
+                    fg_color=col if is_sel else self.c["muted"],
+                    border_color=col if is_sel else self.c["border"]
+                )
+
+        for value, title, color in options:
+            is_sel = value == self.selected_level
+            btn = self.button(
+                content,
+                f"◈   {title}",
+                lambda v=value: select_opt(v),
+                color=self.c["panel2"] if is_sel else self.c["panel"],
+                hover_color=self.c["hover"],
+                text_color=color if is_sel else self.c["muted"],
+                border_color=color if is_sel else self.c["border"],
+                radius=12,
+                padx=14,
+                pady=10,
+                font=("Segoe UI", 9, "bold"),
+                width=430,
+                height=42,
+                anchor="w"
+            )
+            btn.pack(fill="x", pady=4)
+            option_rows[value] = (btn, color)
+
+        def launch(event=None):
             username = username_entry.get().strip()
             if not username:
-                messagebox.showwarning(
-                    "Identitas Pilot",
-                    "Masukkan nama pengguna terlebih dahulu.",
-                    parent=dialog
-                )
+                error_label.configure(text="Masukkan nama pengguna terlebih dahulu.")
                 return
             if len(username) > 20:
-                messagebox.showwarning(
-                    "Identitas Pilot",
-                    "Nama pengguna maksimal 20 karakter.",
-                    parent=dialog
-                )
+                error_label.configure(text="Nama pengguna maksimal 20 karakter.")
                 return
 
             self.username = username
             self.level = level_var.get()
             self.selected_level = self.level
-            dialog.destroy()
+            close_popup()
             self.start_game()
+
+        username_entry.bind("<Return>", launch)
 
         self.button(
             content,
             "MULAI MISI  →",
             launch,
-            self.c["purple"],
-            self.c["white"]
-        ).pack(fill="x", pady=(20, 0))
+            color=self.c["purple"],
+            hover_color=self.c["purple_hover"],
+            text_color="#FFFFFF",
+            radius=14,
+            padx=20,
+            pady=11,
+            font=("Segoe UI", 10, "bold"),
+            width=430,
+            height=44
+        ).pack(fill="x", pady=(16, 0))
 
     def start_game(self):
         self.stop_timer()
@@ -963,6 +1318,7 @@ class ProgrammingChallengeApp:
         self.speed_points = 0
         self.correct_answers = 0
         self.streak = 0
+        self.hints_used = 0
         self.question_number = 1
         self.submitting = False
         self.result_saved = False
@@ -1009,28 +1365,30 @@ class ProgrammingChallengeApp:
         sisa_detik = detik % 60
         return f"{menit:02d}:{sisa_detik:02d}"
 
-    def show_quiz_page(self):
+    def show_quiz_page(self, preserve_code=None):
+        self.current_page = "quiz"
         self.clear_screen()
         self.option_buttons = []
         self.answer_editor = None
         self.output_widget = None
-        self.feedback_label = None
         self.submit_button = None
         self.test_button = None
         self.hint_button = None
+        self.reset_button = None
 
         outer = self.frame(self.root)
         outer.pack(fill="both", expand=True)
 
-        header = self.frame(outer, self.c["sidebar"], height=72)
+        # HEADER
+        header = self.frame(outer, self.c["sidebar"], height=68)
         header.pack(fill="x")
         header.pack_propagate(False)
 
         brand = self.frame(header, self.c["sidebar"])
         brand.pack(side="left", padx=24)
-        self.label(brand, "PYCHALLENGE", 15, self.c["white"], "bold").pack(
+        self.label(brand, "PYCHALLENGE", 14, self.c["white"], "bold").pack(
             anchor="w",
-            pady=(12, 0)
+            pady=(11, 0)
         )
         self.label(
             brand,
@@ -1051,7 +1409,7 @@ class ProgrammingChallengeApp:
             9,
             self.c["gold"],
             "bold"
-        ).pack(side="left", padx=28)
+        ).pack(side="left", padx=24)
 
         self.timer_label = self.label(
             header,
@@ -1060,7 +1418,7 @@ class ProgrammingChallengeApp:
             self.c["green"],
             "bold"
         )
-        self.timer_label.pack(side="right", padx=22)
+        self.timer_label.pack(side="right", padx=(12, 24))
 
         self.lives_label = self.label(
             header,
@@ -1069,7 +1427,7 @@ class ProgrammingChallengeApp:
             self.c["red"],
             "bold"
         )
-        self.lives_label.pack(side="right", padx=18)
+        self.lives_label.pack(side="right", padx=14)
 
         self.score_label = self.label(
             header,
@@ -1078,13 +1436,30 @@ class ProgrammingChallengeApp:
             self.c["white"],
             "bold"
         )
-        self.score_label.pack(side="right", padx=18)
+        self.score_label.pack(side="right", padx=14)
 
+        mode_icon = "☀" if self.theme_mode == "dark" else "☾"
+        self.button(
+            header,
+            mode_icon,
+            self.toggle_theme,
+            color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"],
+            radius=10,
+            padx=10,
+            pady=5,
+            font=("Segoe UI", 10, "bold"),
+            width=36,
+            height=34
+        ).pack(side="right", padx=(0, 8))
+
+        # CONTENT
         content = self.frame(outer)
-        content.pack(fill="both", expand=True, padx=22, pady=16)
+        content.pack(fill="both", expand=True, padx=22, pady=14)
 
         status = self.frame(content)
-        status.pack(fill="x", pady=(0, 10))
+        status.pack(fill="x", pady=(0, 8))
         self.label(
             status,
             "MISI SEDANG BERLANGSUNG",
@@ -1110,35 +1485,39 @@ class ProgrammingChallengeApp:
         )
         self.progress_fill = progress_fill
 
+        # WORKSPACE 3 KOLOM (Kiri: Soal, Tengah: Ruang Jawaban/Kode, Kanan: Umpan Balik)
         workspace = self.frame(content)
         workspace.pack(fill="both", expand=True)
 
         left_outer, left = self.rounded_panel(
             workspace,
             self.c["panel"],
-            radius=18,
-            tinggi=500
+            radius=20,
+            lebar=360
         )
-        left_outer.pack(
-            side="left",
-            fill="both",
-            expand=True,
-            padx=(0, 11)
+        left_outer.pack(side="left", fill="y", padx=(0, 12))
+
+        center_outer, center = self.rounded_panel(
+            workspace,
+            self.c["panel"],
+            radius=20
         )
+        center_outer.pack(side="left", fill="both", expand=True, padx=(0, 12))
 
         right_outer, right = self.rounded_panel(
             workspace,
             self.c["panel"],
-            radius=18,
-            tinggi=500,
-            lebar=420
+            radius=20,
+            lebar=340
         )
-        right_outer.pack(side="right", fill="both")
+        right_outer.pack(side="right", fill="y")
 
         self.build_question_panel(left)
-        self.build_answer_panel(right)
+        self.build_answer_panel(center, preserve_code=preserve_code)
+        self.build_feedback_panel(right)
 
-        footer = self.frame(outer, self.c["sidebar"], height=64)
+        # FOOTER
+        footer = self.frame(outer, self.c["sidebar"], height=60)
         footer.pack(side="bottom", fill="x")
         footer.pack_propagate(False)
 
@@ -1148,55 +1527,33 @@ class ProgrammingChallengeApp:
             8,
             self.c["muted"],
             "bold"
-        ).pack(side="left", padx=23, pady=21)
+        ).pack(side="left", padx=24)
 
         self.button(
             footer,
             "KELUAR MISI",
             self.confirm_exit,
-            self.c["panel2"],
-            self.c["white"],
-            pady=8
-        ).pack(side="left", padx=10, pady=9)
+            color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"],
+            radius=10,
+            padx=14,
+            pady=7,
+            font=("Segoe UI", 8, "bold")
+        ).pack(side="left", padx=6, pady=12)
 
-        if self.level != "noob":
-            self.submit_button = self.button(
-                footer,
-                "KIRIM JAWABAN  →",
-                self.submit_answer,
-                self.c["purple"],
-                self.c["white"],
-                pady=8
-            )
-            self.submit_button.pack(side="right", padx=(8, 20), pady=9)
-
-            self.hint_button = self.button(
-                footer,
-                "PETUNJUK",
-                self.use_hint,
-                self.c["panel2"],
-                self.c["gold"],
-                pady=8
-            )
-            self.hint_button.pack(side="right", padx=4, pady=9)
-
-            self.test_button = self.button(
-                footer,
-                "UJI KODE",
-                self.test_run_code,
-                self.c["panel2"],
-                self.c["blue"],
-                pady=8
-            )
-            self.test_button.pack(side="right", padx=4, pady=9)
-        else:
-            self.label(
-                footer,
-                "PILIH SALAH SATU JAWABAN — JAWABAN AKAN TERKIRIM OTOMATIS",
-                8,
-                self.c["blue"],
-                "bold"
-            ).pack(side="right", padx=22, pady=21)
+        info_kanan = (
+            "PILIH JAWABAN LALU TEKAN KIRIM JAWABAN"
+            if self.level == "noob"
+            else "GUNAKAN UJI KODE, RESET, ATAU PETUNJUK SEBELUM MENGIRIM"
+        )
+        self.label(
+            footer,
+            info_kanan,
+            8,
+            self.c["blue"],
+            "bold"
+        ).pack(side="right", padx=24)
 
         self.update_status()
 
@@ -1207,65 +1564,79 @@ class ProgrammingChallengeApp:
             8,
             self.c["blue"],
             "bold"
-        ).pack(anchor="w", padx=22, pady=(22, 12))
+        ).pack(anchor="w", padx=14, pady=(10, 10))
 
         self.label(
             parent,
             self.current_question.get("question", "Selesaikan tantangan Python berikut."),
-            16,
+            14,
             self.c["white"],
             "bold",
-            wraplength=570,
+            wraplength=310,
             justify="left"
-        ).pack(anchor="w", padx=22, pady=(0, 14))
+        ).pack(anchor="w", padx=14, pady=(0, 12))
+
+        # Jika ada potongan kode di soal (misal untuk level Noob)
+        code_snippet = self.current_question.get("code_snippet", "")
+        if code_snippet:
+            code_box = self.frame(parent, self.c["panel3"], padx=12, pady=10)
+            code_box.pack(fill="x", padx=14, pady=(0, 12))
+            self.label(
+                code_box,
+                code_snippet,
+                10,
+                self.c["white"],
+                font=("Consolas", 10),
+                justify="left"
+            ).pack(anchor="w")
 
         if self.level == "hacker":
             function_name = self.current_question.get("function_name", "")
             cases = self.current_question.get("test_cases", [])
             meta = self.frame(parent, self.c["panel"])
-            meta.pack(anchor="w", padx=22, pady=(4, 10))
+            meta.pack(anchor="w", padx=14, pady=(0, 10))
             self.label(
                 meta,
-                f"NAMA FUNGSI: {function_name}",
-                9,
+                f"FUNGSI: {function_name}",
+                8,
                 self.c["gold"],
                 "bold"
-            ).pack(side="left", padx=(0, 16))
+            ).pack(anchor="w")
             self.label(
                 meta,
-                f"JUMLAH PENGUJIAN: {len(cases)}",
-                9,
+                f"PENGUJIAN: {len(cases)} kasus",
+                8,
                 self.c["muted"],
                 "bold"
-            ).pack(side="left")
+            ).pack(anchor="w", pady=(2, 0))
 
         if self.level == "noob":
-            instruksi = "Pilih jawaban yang menurutmu paling tepat pada panel sebelah kanan."
+            instruksi = "Pilih jawaban yang menurutmu paling tepat pada panel tengah, lalu klik Kirim Jawaban."
         elif self.level == "pro":
-            instruksi = "Perbaiki kode awal sampai hasil keluaran sesuai dengan target soal."
+            instruksi = "Perbaiki kode awal pada panel tengah sampai hasil keluaran sesuai dengan target soal."
         else:
-            instruksi = "Lengkapi fungsi dan pastikan setiap pengujian menghasilkan nilai yang benar."
+            instruksi = "Lengkapi fungsi pada panel tengah dan pastikan setiap pengujian menghasilkan nilai yang benar."
 
-        info = self.frame(parent, self.c["panel2"], padx=15, pady=13)
-        info.pack(fill="x", padx=22, pady=(12, 0))
+        info = self.frame(parent, self.c["panel2"], padx=12, pady=10)
+        info.pack(fill="x", padx=14, pady=(4, 0))
         self.label(
             info,
             "ARAHAN MISI",
             8,
             self.c["gold"],
             "bold"
-        ).pack(anchor="w", pady=(0, 5))
+        ).pack(anchor="w", pady=(0, 4))
         self.label(
             info,
             instruksi,
             9,
             self.c["muted"],
-            wraplength=530,
+            wraplength=290,
             justify="left"
         ).pack(anchor="w")
 
         bottom = self.frame(parent, self.c["panel"])
-        bottom.pack(side="bottom", fill="x", padx=22, pady=18)
+        bottom.pack(side="bottom", fill="x", padx=14, pady=10)
         self.label(
             bottom,
             f"TUJUAN: {self.level.upper()}",
@@ -1281,9 +1652,9 @@ class ProgrammingChallengeApp:
             "bold"
         ).pack(side="right")
 
-    def build_answer_panel(self, parent):
+    def build_answer_panel(self, parent, preserve_code=None):
         top = self.frame(parent, self.c["panel"])
-        top.pack(fill="x", padx=17, pady=(17, 10))
+        top.pack(fill="x", padx=14, pady=(10, 8))
         self.label(
             top,
             "RUANG JAWABAN",
@@ -1293,74 +1664,138 @@ class ProgrammingChallengeApp:
         ).pack(anchor="w")
 
         subjudul = {
-            "noob": "Pilih satu jawaban",
-            "pro": "Tulis dan uji kode Python-mu",
+            "noob": "Pilih satu jawaban lalu kirim",
+            "pro": "Tulis, uji, atau reset kode Python-mu",
             "hacker": "Lengkapi fungsi Python-mu"
         }.get(self.level, "Jawaban pemain")
-        self.label(top, subjudul, 8, self.c["muted"]).pack(anchor="w", pady=(3, 0))
+        self.label(top, subjudul, 8, self.c["muted"]).pack(anchor="w", pady=(2, 0))
 
         area_jawaban = self.frame(parent, self.c["panel"])
         area_jawaban.pack(
             fill="both",
             expand=True,
-            padx=17,
+            padx=14,
             pady=(0, 10)
         )
 
         if self.level == "noob":
             self.build_multiple_choice(area_jawaban)
-            self.feedback_label = self.label(
-                parent,
-                "Pilih salah satu jawaban untuk mengirim secara otomatis.",
-                9,
-                self.c["muted"],
-                wraplength=365,
-                justify="left"
-            )
-            self.feedback_label.pack(
-                fill="x",
-                padx=20,
-                pady=(0, 18),
-                anchor="w"
-            )
         else:
-            self.build_code_editor(area_jawaban)
-            console_header = self.frame(parent, self.c["panel"])
-            console_header.pack(fill="x", padx=17, pady=(0, 6))
-            self.label(
-                console_header,
-                "KONSOL HASIL",
-                8,
-                self.c["blue"],
-                "bold"
-            ).pack(side="left")
-            self.label(
-                console_header,
-                "KELUARAN SISTEM",
-                7,
-                self.c["muted"]
-            ).pack(side="right")
+            self.build_code_editor(area_jawaban, preserve_code=preserve_code)
 
-            console_frame = self.frame(parent, self.c["panel3"])
-            console_frame.pack(fill="x", padx=17, pady=(0, 16))
-            console_scroll = tk.Scrollbar(console_frame, orient="vertical")
-            console_scroll.pack(side="right", fill="y")
-            self.output_widget = tk.Text(
-                console_frame,
-                height=6,
-                bg=self.c["panel3"],
-                fg=self.c["muted"],
-                font=("Consolas", 9),
-                relief="flat",
-                bd=0,
-                padx=11,
+        # BARIS TOMBOL AKSI DI BAWAH PANEL TENGAH
+        # Kiri: Submit (+ Uji Kode untuk Pro/Hacker)
+        # Kanan bawah: Reset Kode & Hint (0/3 - 3/3)
+        action_bar = self.frame(parent, self.c["panel"])
+        action_bar.pack(fill="x", padx=14, pady=(0, 10))
+
+        self.submit_button = self.button(
+            action_bar,
+            "KIRIM JAWABAN  →",
+            self.submit_answer,
+            color=self.c["purple"],
+            hover_color=self.c["purple_hover"],
+            text_color="#FFFFFF",
+            radius=12,
+            padx=18,
+            pady=9,
+            font=("Segoe UI", 9, "bold")
+        )
+        self.submit_button.pack(side="left")
+
+        if self.level != "noob":
+            self.test_button = self.button(
+                action_bar,
+                "UJI KODE",
+                self.test_run_code,
+                color=self.c["panel2"],
+                hover_color=self.c["hover"],
+                text_color=self.c["blue"],
+                border_color=self.c["border"],
+                radius=12,
+                padx=14,
                 pady=9,
-                wrap="word",
-                state="disabled",
-                yscrollcommand=console_scroll.set
+                font=("Segoe UI", 9, "bold")
             )
-            self.output_widget.pack(side="left", fill="both", expand=True)
-            console_scroll.configure(command=self.output_widget.yview)
+            self.test_button.pack(side="left", padx=(8, 0))
+
+        # Kanan bawah: Hint (dengan batas 0/3 - 3/3) dan Reset Kode
+        self.hint_button = self.button(
+            action_bar,
+            f"PETUNJUK ({self.hints_used}/{self.MAX_HINTS})",
+            self.use_hint,
+            color=self.c["panel2"],
+            hover_color=self.c["hover"],
+            text_color=self.c["gold"],
+            border_color=self.c["border"],
+            radius=12,
+            padx=14,
+            pady=9,
+            font=("Segoe UI", 9, "bold")
+        )
+        self.hint_button.pack(side="right")
+
+        if self.level != "noob":
+            self.reset_button = self.button(
+                action_bar,
+                "RESET KODE",
+                self.reset_code,
+                color=self.c["panel2"],
+                hover_color=self.c["hover"],
+                text_color=self.c["red"],
+                border_color=self.c["border"],
+                radius=12,
+                padx=14,
+                pady=9,
+                font=("Segoe UI", 9, "bold")
+            )
+            self.reset_button.pack(side="right", padx=(0, 8))
+
+    def build_feedback_panel(self, parent):
+        top = self.frame(parent, self.c["panel"])
+        top.pack(fill="x", padx=14, pady=(10, 8))
+        self.label(
+            top,
+            "UMPAN BALIK",
+            10,
+            self.c["white"],
+            "bold"
+        ).pack(anchor="w")
+        self.label(
+            top,
+            "Hasil jawaban & keluaran kode muncul di sini",
+            8,
+            self.c["muted"]
+        ).pack(anchor="w", pady=(2, 0))
+
+        console_frame = self.frame(parent, self.c["panel3"])
+        console_frame.pack(fill="both", expand=True, padx=14, pady=(0, 12))
+
+        console_scroll = tk.Scrollbar(console_frame, orient="vertical")
+        console_scroll.pack(side="right", fill="y")
+
+        self.output_widget = tk.Text(
+            console_frame,
+            bg=self.c["panel3"],
+            fg=self.c["muted"],
+            font=("Consolas", 9),
+            relief="flat",
+            bd=0,
+            padx=12,
+            pady=12,
+            wrap="word",
+            state="disabled",
+            yscrollcommand=console_scroll.set
+        )
+        self.output_widget.pack(side="left", fill="both", expand=True)
+        console_scroll.configure(command=self.output_widget.yview)
+
+        pesan_awal = (
+            "Pilih salah satu jawaban di panel tengah, lalu tekan tombol Kirim Jawaban."
+            if self.level == "noob"
+            else "Tulis kode Python-mu di panel tengah. Kamu bisa menekan Uji Kode sebelum mengirim jawaban."
+        )
+        self.tampilkan_konsol(pesan_awal, self.c["muted"])
 
     def build_multiple_choice(self, parent):
         options = self.current_question.get("options", [])
@@ -1370,63 +1805,59 @@ class ProgrammingChallengeApp:
                 "Pilihan jawaban tidak ditemukan pada data soal.",
                 9,
                 self.c["red"]
-            ).pack(anchor="w", padx=12, pady=15)
+            ).pack(anchor="w", padx=8, pady=15)
             return
 
-        for indeks, option_text in enumerate(options):
-            warna = self.c["blue"] if indeks == 0 else self.c["panel2"]
-            tombol = tk.Button(
+        current_val = self.selected_answer.get()
+
+        for option_text in options:
+            opt_str = str(option_text)
+            is_selected = opt_str == current_val
+            tombol = self.button(
                 parent,
-                text=str(option_text),
-                command=lambda jawaban=str(option_text): self.pilih_jawaban_noob(jawaban),
-                bg=self.c["panel2"],
-                fg=self.c["white"],
-                activebackground=self.c["blue"],
-                activeforeground=self.c["background"],
-                font=("Segoe UI", 10, "bold"),
-                anchor="w",
-                justify="left",
-                wraplength=340,
+                opt_str,
+                lambda jawaban=opt_str: self.pilih_jawaban_noob(jawaban),
+                color=self.c["hover"] if is_selected else self.c["panel2"],
+                hover_color=self.c["hover"],
+                text_color=self.c["white"],
+                border_color=self.c["blue"] if is_selected else self.c["border"],
+                radius=12,
                 padx=16,
-                pady=15,
-                relief="flat",
-                bd=0,
-                cursor="hand2"
+                pady=14,
+                font=("Segoe UI", 10, "bold"),
+                height=50,
+                anchor="w"
             )
-            tombol.pack(fill="x", padx=8, pady=5)
-            tombol.bind(
-                "<Enter>",
-                lambda event, w=tombol: w.configure(bg="#2B3C60")
-            )
-            tombol.bind(
-                "<Leave>",
-                lambda event, w=tombol: w.configure(bg=self.c["panel2"])
-            )
-            self.option_buttons.append(tombol)
+            tombol.pack(fill="x", pady=5)
+            self.option_buttons.append((tombol, opt_str))
 
     def pilih_jawaban_noob(self, jawaban):
         if not self.game_active or self.submitting:
             return
         self.selected_answer.set(jawaban)
-        self.submit_answer()
+        for tombol, opt_str in self.option_buttons:
+            is_sel = opt_str == jawaban
+            tombol.set_colors(
+                bg_color=self.c["hover"] if is_sel else self.c["panel2"],
+                border_color=self.c["blue"] if is_sel else self.c["border"]
+            )
 
-    def build_code_editor(self, parent):
-        starter_code = self.current_question.get("starter_code", "")
+    def build_code_editor(self, parent, preserve_code=None):
+        starter_code = (
+            preserve_code
+            if preserve_code is not None
+            else self.current_question.get("starter_code", "")
+        )
         self.label(
             parent,
             "EDITOR PYTHON 3",
             8,
             self.c["blue"],
             "bold"
-        ).pack(anchor="w", padx=10, pady=(10, 8))
+        ).pack(anchor="w", pady=(0, 6))
 
         editor_frame = self.frame(parent, self.c["panel3"])
-        editor_frame.pack(
-            fill="both",
-            expand=True,
-            padx=9,
-            pady=(0, 9)
-        )
+        editor_frame.pack(fill="both", expand=True)
 
         vertical = tk.Scrollbar(editor_frame, orient="vertical")
         horizontal = tk.Scrollbar(editor_frame, orient="horizontal")
@@ -1439,7 +1870,7 @@ class ProgrammingChallengeApp:
             fg=self.c["white"],
             insertbackground=self.c["blue"],
             selectbackground=self.c["purple"],
-            selectforeground=self.c["white"],
+            selectforeground="#FFFFFF",
             font=("Consolas", 10),
             relief="flat",
             bd=0,
@@ -1455,6 +1886,16 @@ class ProgrammingChallengeApp:
         horizontal.configure(command=self.answer_editor.xview)
         self.answer_editor.insert("1.0", starter_code)
         self.answer_editor.focus_set()
+
+    def reset_code(self):
+        if not self.game_active or self.level == "noob" or self.submitting:
+            return
+        if self.answer_editor is None or not self.answer_editor.winfo_exists():
+            return
+        starter_code = self.current_question.get("starter_code", "")
+        self.answer_editor.delete("1.0", "end")
+        self.answer_editor.insert("1.0", starter_code)
+        self.tampilkan_konsol("Kode berhasil direset kembali ke kondisi awal.", self.c["blue"])
 
     def update_status(self):
         if hasattr(self, "timer_label") and self.timer_label.winfo_exists():
@@ -1475,6 +1916,8 @@ class ProgrammingChallengeApp:
                 relwidth=min(self.question_number / max(1, self.total_questions), 1),
                 relheight=1
             )
+        if self.hint_button is not None and self.hint_button.winfo_exists():
+            self.hint_button.set_text(f"PETUNJUK ({self.hints_used}/{self.MAX_HINTS})")
 
     def schedule_timer(self):
         if self.game_active and self.timer_job is None:
@@ -1503,8 +1946,8 @@ class ProgrammingChallengeApp:
         return ""
 
     def nonaktifkan_pilihan(self):
-        for tombol in self.option_buttons:
-            tombol.configure(state="disabled")
+        for tombol, _ in self.option_buttons:
+            tombol.set_state("disabled")
 
     def submit_answer(self):
         if not self.game_active or self.submitting:
@@ -1512,9 +1955,9 @@ class ProgrammingChallengeApp:
 
         jawaban = self.ambil_jawaban()
         if not jawaban:
-            messagebox.showwarning(
-                "Jawaban Kosong",
-                "Pilih atau tulis jawaban terlebih dahulu."
+            self.tampilkan_konsol(
+                "Jawaban masih kosong. Pilih atau tulis jawaban terlebih dahulu.",
+                self.c["gold"]
             )
             return
 
@@ -1522,14 +1965,14 @@ class ProgrammingChallengeApp:
         self.nonaktifkan_pilihan()
 
         if self.submit_button is not None:
-            self.submit_button.configure(
-                state="disabled",
-                text="MEMERIKSA..."
-            )
+            self.submit_button.set_state("disabled")
+            self.submit_button.set_text("MEMERIKSA...")
         if self.test_button is not None:
-            self.test_button.configure(state="disabled")
+            self.test_button.set_state("disabled")
         if self.hint_button is not None:
-            self.hint_button.configure(state="disabled")
+            self.hint_button.set_state("disabled")
+        if self.reset_button is not None:
+            self.reset_button.set_state("disabled")
 
         waktu_pengerjaan = max(
             0.0,
@@ -1560,25 +2003,16 @@ class ProgrammingChallengeApp:
             detail += "\n\nKeluaran:\n" + keluaran
 
         warna = self.c["green"] if benar else self.c["red"]
-
-        if self.level == "noob":
-            if self.feedback_label is not None and self.feedback_label.winfo_exists():
-                self.feedback_label.configure(
-                    text=detail,
-                    fg=warna
-                )
-        else:
-            self.tampilkan_konsol(detail, warna)
-
+        self.tampilkan_konsol(detail, warna)
         self.update_status()
 
         game_over = bool(hasil.get("game_over", False))
         soal_berikutnya = hasil.get("next_question")
         if game_over or not soal_berikutnya:
-            self.transition_job = self.root.after(1800, self.finish_game)
+            self.transition_job = self.root.after(1600, self.finish_game)
             return
 
-        jeda = 1000 if self.level == "noob" else 1800
+        jeda = 1100 if self.level == "noob" else 1600
         self.transition_job = self.root.after(
             jeda,
             lambda soal=soal_berikutnya: self.advance_question(soal)
@@ -1618,17 +2052,75 @@ class ProgrammingChallengeApp:
         warna = self.c["green"] if berhasil else self.c["red"]
         self.tampilkan_konsol(f"{judul}\n\n{keluaran}", warna)
 
+    def show_hint_popup(self, judul, isi_petunjuk, status_kuota, warna_aksen):
+        _, body, close_popup = self.create_cosmic_popup(
+            width=430,
+            height=255,
+            title_badge=f"PETUNJUK MISI  •  {status_kuota}",
+            title_text=judul,
+            accent_color=warna_aksen
+        )
+
+        text_box = self.frame(body, self.c["panel"], padx=14, pady=12)
+        text_box.pack(fill="both", expand=True)
+
+        self.label(
+            text_box,
+            isi_petunjuk,
+            10,
+            self.c["white"],
+            wraplength=360,
+            justify="left"
+        ).pack(anchor="nw")
+
+        self.button(
+            body,
+            "MENGERTI",
+            close_popup,
+            color=self.c["panel2"],
+            hover_color=self.c["hover"],
+            text_color=self.c["white"],
+            border_color=self.c["border"],
+            radius=10,
+            padx=18,
+            pady=7,
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="e", pady=(12, 0))
+
     def use_hint(self):
-        if not self.game_active or self.level == "noob" or self.submitting:
+        if not self.game_active or self.submitting:
             return
+
+        if self.hints_used >= self.MAX_HINTS:
+            self.show_hint_popup(
+                "Batas Petunjuk Habis",
+                "Kamu sudah menggunakan seluruh kuota petunjuk (3/3) pada level ini.",
+                f"{self.hints_used}/{self.MAX_HINTS}",
+                self.c["red"]
+            )
+            return
+
         hasil = self.engine.use_hint()
         self.sync_engine_state()
         berhasil = bool(hasil.get("success", False))
-        petunjuk = str(hasil.get("hint", "Petunjuk tidak tersedia."))
-        warna = self.c["gold"] if berhasil else self.c["red"]
-        judul = "PETUNJUK MISI" if berhasil else "PETUNJUK TIDAK TERSEDIA"
-        self.tampilkan_konsol(f"{judul}\n\n{petunjuk}", warna)
-        self.update_status()
+        petunjuk = str(hasil.get("hint", "Petunjuk tidak tersedia untuk soal ini."))
+
+        if berhasil:
+            self.hints_used = min(self.MAX_HINTS, self.hints_used + 1)
+            self.update_status()
+            self.show_hint_popup(
+                "Sinyal Bantuan Diterima",
+                petunjuk,
+                f"{self.hints_used}/{self.MAX_HINTS}",
+                self.c["gold"]
+            )
+        else:
+            self.show_hint_popup(
+                "Petunjuk Tidak Tersedia",
+                petunjuk,
+                f"{self.hints_used}/{self.MAX_HINTS}",
+                self.c["red"]
+            )
 
     def confirm_exit(self):
         yakin = messagebox.askyesno(
@@ -1659,6 +2151,7 @@ class ProgrammingChallengeApp:
         self.show_result_page(total_skor, nilai, hasil_akhir)
 
     def show_result_page(self, total_skor, nilai, hasil):
+        self.current_page = "result"
         self.clear_screen()
         main = self.frame(self.root)
         main.pack(fill="both", expand=True)
@@ -1691,7 +2184,7 @@ class ProgrammingChallengeApp:
         panel_outer, panel = self.rounded_panel(
             content,
             self.c["panel"],
-            radius=20,
+            radius=22,
             tinggi=270
         )
         panel_outer.pack(fill="x")
@@ -1701,11 +2194,11 @@ class ProgrammingChallengeApp:
             9,
             self.c["gold"],
             "bold"
-        ).pack(pady=(25, 4))
+        ).pack(pady=(20, 4))
         self.label(
             panel,
             str(total_skor),
-            56,
+            54,
             self.c["white"],
             "bold"
         ).pack()
@@ -1715,10 +2208,10 @@ class ProgrammingChallengeApp:
             8,
             self.c["muted"],
             "bold"
-        ).pack(pady=(0, 20))
+        ).pack(pady=(0, 16))
 
         stats = self.frame(panel, self.c["panel"])
-        stats.pack(fill="x", padx=22, pady=(0, 22))
+        stats.pack(fill="x", padx=20, pady=(0, 16))
         data_statistik = [
             ("PILOT", hasil.get("username", self.username)),
             ("LEVEL", hasil.get("level", self.level).upper()),
@@ -1730,17 +2223,17 @@ class ProgrammingChallengeApp:
         for judul, nilai_stat in data_statistik:
             blok = self.frame(stats, self.c["panel2"])
             blok.pack(side="left", fill="both", expand=True, padx=4)
-            self.label(blok, judul, 7, self.c["muted"], "bold").pack(pady=(12, 5))
-            self.label(blok, str(nilai_stat), 11, self.c["white"], "bold").pack(pady=(0, 12))
+            self.label(blok, judul, 7, self.c["muted"], "bold").pack(pady=(10, 4))
+            self.label(blok, str(nilai_stat), 11, self.c["white"], "bold").pack(pady=(0, 10))
 
         rincian_outer, rincian = self.rounded_panel(
             content,
             self.c["panel"],
-            radius=15,
+            radius=16,
             tinggi=88
         )
         rincian_outer.pack(fill="x", pady=(14, 0))
-        rincian.configure(padx=17, pady=12)
+        rincian.configure(padx=14, pady=10)
         self.label(
             rincian,
             f"Skor dasar: {hasil.get('skor_dasar', 0)}    |    Poin kecepatan: {hasil.get('speed_points', 0)}    |    Rata-rata waktu: {hasil.get('rata_rata_waktu', 0)} detik",
@@ -1755,7 +2248,7 @@ class ProgrammingChallengeApp:
             f"Soal yang salah: {teks_salah}",
             9,
             self.c["muted"]
-        ).pack(anchor="w", pady=(7, 0))
+        ).pack(anchor="w", pady=(6, 0))
 
         actions = self.frame(content)
         actions.pack(fill="x", pady=20)
@@ -1768,11 +2261,13 @@ class ProgrammingChallengeApp:
             actions,
             "LIHAT PAPAN PERINGKAT",
             self.show_leaderboard,
-            self.c["panel2"],
-            self.c["white"]
+            color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"]
         ).pack(side="left", padx=10)
 
     def show_leaderboard(self):
+        self.current_page = "leaderboard"
         self.game_active = False
         self.stop_timer()
         self.stop_transition()
@@ -1808,7 +2303,7 @@ class ProgrammingChallengeApp:
         table_outer, table_frame = self.rounded_panel(
             content,
             self.c["panel"],
-            radius=18,
+            radius=20,
             tinggi=520
         )
         table_outer.pack(fill="both", expand=True)
@@ -1842,14 +2337,14 @@ class ProgrammingChallengeApp:
         )
 
         judul_kolom = [
-            ("PERINGKAT", 0.10),
-            ("NAMA PILOT", 0.27),
-            ("PLANET", 0.16),
-            ("SKOR DASAR", 0.15),
-            ("POIN KECEPATAN", 0.17),
-            ("NILAI", 0.10)
+            "PERINGKAT",
+            "NAMA PILOT",
+            "PLANET",
+            "SKOR DASAR",
+            "POIN KECEPATAN",
+            "NILAI"
         ]
-        for kolom, (judul, bobot) in enumerate(judul_kolom):
+        for kolom, judul in enumerate(judul_kolom):
             table.grid_columnconfigure(kolom, weight=1)
             tk.Label(
                 table,
@@ -1896,11 +2391,13 @@ class ProgrammingChallengeApp:
             content,
             "KEMBALI KE BERANDA",
             self.show_dashboard,
-            self.c["panel2"],
-            self.c["white"]
+            color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"]
         ).pack(anchor="w", pady=17)
 
     def show_achievement(self):
+        self.current_page = "achievement"
         self.game_active = False
         self.stop_timer()
         self.stop_transition()
@@ -1951,22 +2448,22 @@ class ProgrammingChallengeApp:
             card_outer, card = self.rounded_panel(
                 content,
                 self.c["panel"],
-                radius=15,
+                radius=16,
                 tinggi=86
             )
             card_outer.pack(fill="x", pady=6)
-            card.configure(padx=20, pady=12)
+            card.configure(padx=16, pady=10)
             warna = self.c["gold"] if terbuka else self.c["muted"]
             self.label(card, "◆" if terbuka else "◇", 20, warna, "bold").pack(
                 side="left",
-                padx=(0, 18)
+                padx=(0, 16)
             )
             detail = self.frame(card, self.c["panel"])
             detail.pack(side="left")
             self.label(detail, judul, 10, warna, "bold").pack(anchor="w")
             self.label(detail, deskripsi, 9, self.c["muted"]).pack(
                 anchor="w",
-                pady=(4, 0)
+                pady=(3, 0)
             )
             self.label(
                 card,
@@ -1980,11 +2477,13 @@ class ProgrammingChallengeApp:
             content,
             "KEMBALI KE BERANDA",
             self.show_dashboard,
-            self.c["panel2"],
-            self.c["white"]
+            color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"]
         ).pack(anchor="w", pady=20)
 
     def show_about(self):
+        self.current_page = "about"
         self.game_active = False
         self.stop_timer()
         self.stop_transition()
@@ -2020,7 +2519,7 @@ class ProgrammingChallengeApp:
         panel_outer, panel = self.rounded_panel(
             content,
             self.c["panel"],
-            radius=18,
+            radius=20,
             tinggi=350
         )
         panel_outer.pack(fill="x")
@@ -2030,7 +2529,7 @@ class ProgrammingChallengeApp:
             20,
             self.c["blue"],
             "bold"
-        ).pack(anchor="w", padx=24, pady=(24, 12))
+        ).pack(anchor="w", padx=20, pady=(20, 10))
 
         deskripsi = (
             "PyChallenge adalah permainan tantangan pemrograman Python "
@@ -2045,21 +2544,21 @@ class ProgrammingChallengeApp:
             self.c["white"],
             wraplength=760,
             justify="left"
-        ).pack(anchor="w", padx=24, pady=(0, 23))
+        ).pack(anchor="w", padx=20, pady=(0, 20))
         self.label(
             panel,
             "FITUR PERMAINAN",
             9,
             self.c["gold"],
             "bold"
-        ).pack(anchor="w", padx=24, pady=(0, 9))
+        ).pack(anchor="w", padx=20, pady=(0, 8))
 
         fitur = [
             "Tiga tingkat kesulitan: Noob, Pro, dan Hacker.",
             "Lima soal acak dalam setiap sesi permainan.",
-            "Sistem hitung mundur dan nyawa.",
+            "Sistem hitung mundur, nyawa, dan batas 3 petunjuk per level.",
             "Skor dasar, poin kecepatan, dan bonus kombo.",
-            "Papan peringkat dan pencapaian pemain."
+            "Mode Gelap & Mode Terang, Papan Peringkat, serta Pencapaian."
         ]
         for item in fitur:
             self.label(
@@ -2067,14 +2566,15 @@ class ProgrammingChallengeApp:
                 f"—  {item}",
                 9,
                 self.c["muted"]
-            ).pack(anchor="w", padx=24, pady=5)
+            ).pack(anchor="w", padx=20, pady=4)
 
         self.button(
             content,
             "KEMBALI KE BERANDA",
             self.show_dashboard,
-            self.c["panel2"],
-            self.c["white"]
+            color=self.c["panel2"],
+            text_color=self.c["white"],
+            border_color=self.c["border"]
         ).pack(anchor="w", pady=20)
 
 
