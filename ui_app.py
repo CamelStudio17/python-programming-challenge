@@ -30,8 +30,7 @@ THEMES = {
         "hero_ring2": "#253B70",
         "hero_ring3": "#374F8F",
         "hero_highlight": "#5269A8",
-        "btn_text_dark": "#070B16",
-        "overlay_key": "#010203"
+        "btn_text_dark": "#070B16"
     },
     "light": {
         "name": "light",
@@ -56,8 +55,7 @@ THEMES = {
         "hero_ring2": "#2E4782",
         "hero_ring3": "#4360A3",
         "hero_highlight": "#6480BF",
-        "btn_text_dark": "#FFFFFF",
-        "overlay_key": "#010203"
+        "btn_text_dark": "#FFFFFF"
     }
 }
 
@@ -236,6 +234,7 @@ class ProgrammingChallengeApp:
         self.root.bind("<F11>", self.toggle_fullscreen)
         self.root.bind("<Escape>", self.exit_fullscreen)
         self.root.bind("<Control-Return>", self.submit_shortcut)
+        self.root.bind("<Control-KP_Enter>", self.submit_shortcut)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         self.theme_mode = "dark"
@@ -275,6 +274,9 @@ class ProgrammingChallengeApp:
         self.test_button = None
         self.hint_button = None
         self.reset_button = None
+        self.action_bar = None
+        self.hint_banner_container = None
+        self.active_hint_data = None
         self.hero_canvas = None
         self.hero_start_button = None
         self.quiz_status_label = None
@@ -318,10 +320,6 @@ class ProgrammingChallengeApp:
 
     def exit_fullscreen(self, event=None):
         if self.active_popup is not None and self.active_popup.winfo_exists():
-            try:
-                self.active_popup.grab_release()
-            except tk.TclError:
-                pass
             self.active_popup.destroy()
             self.active_popup = None
             return
@@ -329,8 +327,11 @@ class ProgrammingChallengeApp:
         self.root.attributes("-fullscreen", False)
 
     def submit_shortcut(self, event=None):
+        if self.active_popup is not None and self.active_popup.winfo_exists():
+            return "break"
         if self.game_active and not self.submitting:
             self.submit_answer()
+        return "break"
 
     def stop_timer(self):
         if self.timer_job is not None:
@@ -344,10 +345,6 @@ class ProgrammingChallengeApp:
 
     def clear_screen(self):
         if self.active_popup is not None and self.active_popup.winfo_exists():
-            try:
-                self.active_popup.grab_release()
-            except tk.TclError:
-                pass
             self.active_popup.destroy()
             self.active_popup = None
         for widget in self.root.winfo_children():
@@ -510,96 +507,45 @@ class ProgrammingChallengeApp:
             **kwargs
         )
 
-    def center_window(self, window, width, height):
-        self.root.update_idletasks()
-        root_x = self.root.winfo_rootx()
-        root_y = self.root.winfo_rooty()
-        root_w = self.root.winfo_width()
-        root_h = self.root.winfo_height()
-
-        if root_w < 200 or root_h < 200:
-            screen_w = self.root.winfo_screenwidth()
-            screen_h = self.root.winfo_screenheight()
-            x = (screen_w - width) // 2
-            y = (screen_h - height) // 2
-        else:
-            x = root_x + (root_w - width) // 2
-            y = root_y + (root_h - height) // 2
-
-        window.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
-
     def create_cosmic_popup(self, width, height, title_badge, title_text, accent_color=None):
         if self.active_popup is not None and self.active_popup.winfo_exists():
-            try:
-                self.active_popup.grab_release()
-            except tk.TclError:
-                pass
             self.active_popup.destroy()
 
         accent = accent_color or self.c["blue"]
-        dialog = tk.Toplevel(self.root)
-        dialog.overrideredirect(True)
-        dialog.transient(self.root)
 
-        transparent_key = self.c["background"]
-        dialog.configure(bg=transparent_key)
+        overlay = tk.Frame(self.root, bg=self.c["background"])
+        overlay.place(relx=0, rely=0, relwidth=1, relheight=1)
+        overlay.lift()
+        self.active_popup = overlay
 
-        self.center_window(dialog, width, height)
-        self.active_popup = dialog
-        dialog.grab_set()
-
-        canvas = tk.Canvas(
-            dialog,
+        card = tk.Frame(
+            overlay,
             width=width,
             height=height,
-            bg=transparent_key,
-            highlightthickness=0,
+            bg=self.c["sidebar"],
+            highlightbackground=accent,
+            highlightthickness=2,
             bd=0
         )
-        canvas.pack(fill="both", expand=True)
+        card.place(relx=0.5, rely=0.5, anchor="center")
+        card.pack_propagate(False)
 
-        draw_smooth_rounded_rect(
-            canvas,
-            2, 2, width - 2, height - 2,
-            radius=24,
-            fill=self.c["sidebar"],
-            outline=accent,
-            width=2,
-            tag="popup_bg"
-        )
-
-        for i in range(18):
-            sx = 20 + (i * 59) % (width - 40)
-            sy = 14 + (i * 23) % 52
-            sr = 1 if i % 3 else 2
-            col = accent if i % 4 == 0 else self.c["muted"]
-            canvas.create_oval(sx - sr, sy - sr, sx + sr, sy + sr, fill=col, outline="")
-
-        body = tk.Frame(canvas, bg=self.c["sidebar"])
-        canvas.create_window(
-            18, 16,
-            window=body,
-            anchor="nw",
-            width=width - 36,
-            height=height - 32
-        )
+        body = tk.Frame(card, bg=self.c["sidebar"])
+        body.pack(fill="both", expand=True, padx=20, pady=18)
 
         header = self.frame(body, self.c["sidebar"])
-        header.pack(fill="x", pady=(2, 12))
+        header.pack(fill="x", pady=(0, 12))
 
         title_wrap = self.frame(header, self.c["sidebar"])
         title_wrap.pack(side="left", fill="x", expand=True)
         self.label(title_wrap, title_badge, 8, accent, "bold").pack(anchor="w")
-        self.label(title_wrap, title_text, 17, self.c["white"], "bold").pack(anchor="w", pady=(2, 0))
+        self.label(title_wrap, title_text, 16, self.c["white"], "bold").pack(anchor="w", pady=(2, 0))
 
         def close_popup():
-            if dialog.winfo_exists():
-                try:
-                    dialog.grab_release()
-                except tk.TclError:
-                    pass
-                dialog.destroy()
-            self.active_popup = None
+            if overlay.winfo_exists():
+                overlay.destroy()
+            if self.active_popup is overlay:
+                self.active_popup = None
 
         close_btn = self.button(
             header,
@@ -619,21 +565,7 @@ class ProgrammingChallengeApp:
 
         self.frame(body, self.c["border"], height=1).pack(fill="x", pady=(0, 14))
 
-        drag_data = {"x": 0, "y": 0}
-
-        def start_drag(event):
-            drag_data["x"] = event.x
-            drag_data["y"] = event.y
-
-        def do_drag(event):
-            nx = dialog.winfo_x() + (event.x - drag_data["x"])
-            ny = dialog.winfo_y() + (event.y - drag_data["y"])
-            dialog.geometry(f"+{nx}+{ny}")
-
-        header.bind("<ButtonPress-1>", start_drag)
-        header.bind("<B1-Motion>", do_drag)
-
-        return dialog, body, close_popup
+        return overlay, body, close_popup
 
     def buat_sidebar(self, parent, aktif="beranda"):
         sidebar = self.frame(
@@ -1200,9 +1132,9 @@ class ProgrammingChallengeApp:
             ).pack(side="right")
 
     def show_start_dialog(self):
-        dialog, content, close_popup = self.create_cosmic_popup(
+        _, content, close_popup = self.create_cosmic_popup(
             width=470,
-            height=495,
+            height=505,
             title_badge="INISIASI MISI KOSMIK",
             title_text="Siapkan Diri untuk Peluncuran",
             accent_color=self.c["purple"]
@@ -1216,18 +1148,20 @@ class ProgrammingChallengeApp:
             "bold"
         ).pack(anchor="w", pady=(2, 6))
 
-        entry_outer, entry_wrap = self.rounded_panel(
+        entry_wrap = tk.Frame(
             content,
-            self.c["panel3"],
-            radius=12,
-            tinggi=46,
-            border=self.c["border"]
+            bg=self.c["panel3"],
+            highlightbackground=self.c["blue"],
+            highlightthickness=1,
+            height=44
         )
-        entry_outer.pack(fill="x")
+        entry_wrap.pack(fill="x")
+        entry_wrap.pack_propagate(False)
+
         username_entry = self.entry(entry_wrap)
         if self.username:
             username_entry.insert(0, self.username)
-        username_entry.pack(fill="both", expand=True, padx=8, pady=2)
+        username_entry.pack(fill="both", expand=True, padx=12, pady=6)
         username_entry.focus_set()
 
         error_label = self.label(content, "", 8, self.c["red"], "bold")
@@ -1275,7 +1209,7 @@ class ProgrammingChallengeApp:
                 padx=14,
                 pady=10,
                 font=("Segoe UI", 9, "bold"),
-                width=430,
+                width=426,
                 height=42,
                 anchor="w"
             )
@@ -1295,7 +1229,7 @@ class ProgrammingChallengeApp:
             self.level = level_var.get()
             self.selected_level = self.level
             close_popup()
-            self.root.after(10, self.start_game)
+            self.start_game()
 
         username_entry.bind("<Return>", launch)
 
@@ -1310,7 +1244,7 @@ class ProgrammingChallengeApp:
             padx=20,
             pady=11,
             font=("Segoe UI", 10, "bold"),
-            width=430,
+            width=426,
             height=44
         ).pack(fill="x", pady=(16, 0))
 
@@ -1326,6 +1260,7 @@ class ProgrammingChallengeApp:
         self.correct_answers = 0
         self.streak = 0
         self.hints_used = 0
+        self.active_hint_data = None
         self.question_number = 1
         self.submitting = False
         self.result_saved = False
@@ -1382,6 +1317,8 @@ class ProgrammingChallengeApp:
         self.test_button = None
         self.hint_button = None
         self.reset_button = None
+        self.action_bar = None
+        self.hint_banner_container = None
 
         outer = self.frame(self.root)
         outer.pack(fill="both", expand=True)
@@ -1526,7 +1463,7 @@ class ProgrammingChallengeApp:
 
         self.label(
             footer,
-            "CTRL + ENTER  /  KIRIM JAWABAN",
+            "PILIH JAWABAN DAN TEKAN KIRIM JAWABAN UNTUK MENGIRIM JAWABANMU",
             8,
             self.c["muted"],
             "bold"
@@ -1685,11 +1622,13 @@ class ProgrammingChallengeApp:
         else:
             self.build_code_editor(area_jawaban, preserve_code=preserve_code)
 
-        action_bar = self.frame(parent, self.c["panel"])
-        action_bar.pack(fill="x", padx=14, pady=(0, 10))
+        self.hint_banner_container = self.frame(parent, self.c["panel"])
+
+        self.action_bar = self.frame(parent, self.c["panel"])
+        self.action_bar.pack(fill="x", padx=14, pady=(0, 10))
 
         self.submit_button = self.button(
-            action_bar,
+            self.action_bar,
             "KIRIM JAWABAN  →",
             self.submit_answer,
             color=self.c["purple"],
@@ -1704,7 +1643,7 @@ class ProgrammingChallengeApp:
 
         if self.level != "noob":
             self.test_button = self.button(
-                action_bar,
+                self.action_bar,
                 "UJI KODE",
                 self.test_run_code,
                 color=self.c["panel2"],
@@ -1719,7 +1658,7 @@ class ProgrammingChallengeApp:
             self.test_button.pack(side="left", padx=(8, 0))
 
         self.hint_button = self.button(
-            action_bar,
+            self.action_bar,
             f"PETUNJUK ({self.hints_used}/{self.MAX_HINTS})",
             self.use_hint,
             color=self.c["panel2"],
@@ -1735,7 +1674,7 @@ class ProgrammingChallengeApp:
 
         if self.level != "noob":
             self.reset_button = self.button(
-                action_bar,
+                self.action_bar,
                 "RESET KODE",
                 self.reset_code,
                 color=self.c["panel2"],
@@ -1748,6 +1687,10 @@ class ProgrammingChallengeApp:
                 font=("Segoe UI", 9, "bold")
             )
             self.reset_button.pack(side="right", padx=(0, 8))
+
+        if self.active_hint_data is not None:
+            judul, isi, kuota, warna_key = self.active_hint_data
+            self.show_hint_banner(judul, isi, kuota, self.c[warna_key], warna_key)
 
     def build_feedback_panel(self, parent):
         top = self.frame(parent, self.c["panel"])
@@ -1885,6 +1828,8 @@ class ProgrammingChallengeApp:
         self.answer_editor.insert("1.0", starter_code)
         self.answer_editor.focus_set()
         self.answer_editor.bind("<Tab>", lambda e: (e.widget.insert("insert", "    "), "break")[1])
+        self.answer_editor.bind("<Control-Return>", self.submit_shortcut)
+        self.answer_editor.bind("<Control-KP_Enter>", self.submit_shortcut)
 
     def reset_code(self):
         if not self.game_active or self.level == "noob" or self.submitting:
@@ -2024,6 +1969,7 @@ class ProgrammingChallengeApp:
         self.current_question = soal
         self.question_number = self.engine.index_soal + 1
         self.selected_answer.set("")
+        self.active_hint_data = None
         self.submitting = False
         self.question_start_time = time.monotonic()
         self.sync_engine_state()
@@ -2051,51 +1997,132 @@ class ProgrammingChallengeApp:
         warna = self.c["green"] if berhasil else self.c["red"]
         self.tampilkan_konsol(f"{judul}\n\n{keluaran}", warna)
 
-    def show_hint_popup(self, judul, isi_petunjuk, status_kuota, warna_aksen):
-        _, body, close_popup = self.create_cosmic_popup(
-            width=430,
-            height=255,
-            title_badge=f"PETUNJUK MISI  •  {status_kuota}",
-            title_text=judul,
-            accent_color=warna_aksen
-        )
+    def hide_hint_banner(self):
+        self.active_hint_data = None
+        if self.hint_banner_container is not None and self.hint_banner_container.winfo_exists():
+            for child in self.hint_banner_container.winfo_children():
+                child.destroy()
+            self.hint_banner_container.pack_forget()
 
-        text_box = self.frame(body, self.c["panel"], padx=14, pady=12)
-        text_box.pack(fill="both", expand=True)
+    def _draw_mentor_icon(self, canvas, stroke_color):
+        canvas.delete("all")
+        # Lingkaran kepala & janggut bergaya ilustrasi mentor
+        canvas.create_oval(7, 3, 21, 16, outline=stroke_color, width=1.6)
+        canvas.create_arc(5, 11, 23, 26, start=180, extent=180, style="arc", outline=stroke_color, width=1.6)
+        canvas.create_line(11, 9, 12, 9, fill=stroke_color, width=1.6)
+        canvas.create_line(16, 9, 17, 9, fill=stroke_color, width=1.6)
+        canvas.create_line(10, 14, 18, 14, fill=stroke_color, width=1.3)
+
+    def show_hint_banner(self, judul, isi_petunjuk, status_kuota, warna_aksen, warna_key="gold"):
+        if self.hint_banner_container is None or not self.hint_banner_container.winfo_exists():
+            return
+
+        self.active_hint_data = (judul, isi_petunjuk, status_kuota, warna_key)
+
+        for child in self.hint_banner_container.winfo_children():
+            child.destroy()
+
+        if self.action_bar is not None and self.action_bar.winfo_exists():
+            self.hint_banner_container.pack(fill="x", padx=14, pady=(0, 10), before=self.action_bar)
+        else:
+            self.hint_banner_container.pack(fill="x", padx=14, pady=(0, 10))
+
+        banner_box = tk.Frame(
+            self.hint_banner_container,
+            bg=self.c["panel2"],
+            highlightbackground=self.c["border"],
+            highlightthickness=1,
+            padx=14,
+            pady=12
+        )
+        banner_box.pack(fill="x")
+
+        top_row = self.frame(banner_box, self.c["panel2"])
+        top_row.pack(fill="x", pady=(0, 8))
+
+        left_badge = self.frame(top_row, self.c["panel2"])
+        left_badge.pack(side="left")
+
+        icon_canvas = tk.Canvas(
+            left_badge,
+            width=28,
+            height=28,
+            bg=self.c["panel2"],
+            highlightthickness=0,
+            bd=0
+        )
+        icon_canvas.pack(side="left")
+        self._draw_mentor_icon(icon_canvas, self.c["white"])
 
         self.label(
-            text_box,
+            left_badge,
+            f"{judul}  •  {status_kuota}",
+            8,
+            warna_aksen,
+            "bold"
+        ).pack(side="left", padx=(8, 0))
+
+        close_frame = tk.Frame(
+            top_row,
+            width=28,
+            height=28,
+            bg=self.c["panel2"],
+            highlightbackground=self.c["border"],
+            highlightthickness=1,
+            cursor="hand2"
+        )
+        close_frame.pack(side="right")
+        close_frame.pack_propagate(False)
+
+        close_lbl = tk.Label(
+            close_frame,
+            text="✕",
+            bg=self.c["panel2"],
+            fg=self.c["white"],
+            font=("Segoe UI", 10, "bold"),
+            cursor="hand2"
+        )
+        close_lbl.pack(fill="both", expand=True)
+
+        def on_close_enter(e):
+            close_frame.configure(bg=self.c["red"], highlightbackground=self.c["red"])
+            close_lbl.configure(bg=self.c["red"], fg="#FFFFFF")
+
+        def on_close_leave(e):
+            close_frame.configure(bg=self.c["panel2"], highlightbackground=self.c["border"])
+            close_lbl.configure(bg=self.c["panel2"], fg=self.c["white"])
+
+        for w in (close_frame, close_lbl):
+            w.bind("<Enter>", on_close_enter)
+            w.bind("<Leave>", on_close_leave)
+            w.bind("<ButtonRelease-1>", lambda e: self.hide_hint_banner())
+
+        hint_msg = self.label(
+            banner_box,
             isi_petunjuk,
             10,
             self.c["white"],
-            wraplength=360,
+            wraplength=560,
             justify="left"
-        ).pack(anchor="nw")
+        )
+        hint_msg.pack(anchor="w", fill="x")
 
-        self.button(
-            body,
-            "MENGERTI",
-            close_popup,
-            color=self.c["panel2"],
-            hover_color=self.c["hover"],
-            text_color=self.c["white"],
-            border_color=self.c["border"],
-            radius=10,
-            padx=18,
-            pady=7,
-            font=("Segoe UI", 8, "bold")
-        ).pack(anchor="e", pady=(12, 0))
+        banner_box.bind(
+            "<Configure>",
+            lambda e: hint_msg.configure(wraplength=max(240, e.width - 32))
+        )
 
     def use_hint(self):
         if not self.game_active or self.submitting:
             return
 
-        if self.hints_used >= self.MAX_HINTS:
-            self.show_hint_popup(
-                "Batas Petunjuk Habis",
+        if self.hints_used >= self.MAX_HINTS and not getattr(self.engine, "hint_terpakai", False):
+            self.show_hint_banner(
+                "BATAS PETUNJUK HABIS",
                 "Kamu sudah menggunakan seluruh kuota petunjuk (3/3) pada level ini.",
                 f"{self.hints_used}/{self.MAX_HINTS}",
-                self.c["red"]
+                self.c["red"],
+                "red"
             )
             return
 
@@ -2103,22 +2130,24 @@ class ProgrammingChallengeApp:
         self.sync_engine_state()
         berhasil = bool(hasil.get("success", False))
         petunjuk = str(hasil.get("hint", "Petunjuk tidak tersedia untuk soal ini."))
+        self.hints_used = min(self.MAX_HINTS, hasil.get("hints_used", self.hints_used))
+        self.update_status()
 
         if berhasil:
-            self.hints_used = min(self.MAX_HINTS, self.hints_used + 1)
-            self.update_status()
-            self.show_hint_popup(
-                "Sinyal Bantuan Diterima",
+            self.show_hint_banner(
+                "PETUNJUK MENTOR",
                 petunjuk,
                 f"{self.hints_used}/{self.MAX_HINTS}",
-                self.c["gold"]
+                self.c["gold"],
+                "gold"
             )
         else:
-            self.show_hint_popup(
-                "Petunjuk Tidak Tersedia",
+            self.show_hint_banner(
+                "PETUNJUK TIDAK TERSEDIA",
                 petunjuk,
                 f"{self.hints_used}/{self.MAX_HINTS}",
-                self.c["red"]
+                self.c["red"],
+                "red"
             )
 
     def confirm_exit(self):
