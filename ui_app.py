@@ -235,6 +235,12 @@ class ProgrammingChallengeApp:
         self.root.bind("<Escape>", self.exit_fullscreen)
         self.root.bind("<Control-Return>", self.submit_shortcut)
         self.root.bind("<Control-KP_Enter>", self.submit_shortcut)
+        self.root.bind("<F5>", self.test_run_shortcut)
+        for nomor in range(1, 5):
+            self.root.bind(
+                f"<KeyPress-{nomor}>",
+                lambda _e, idx=nomor - 1: self.pilih_angka_noob(idx)
+            )
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         self.theme_mode = "dark"
@@ -265,10 +271,13 @@ class ProgrammingChallengeApp:
         self.result_saved = False
         self.fullscreen = False
         self.current_page = "dashboard"
+        self.leaderboard_filter = "all"
+        self.last_result = None
 
         self.selected_answer = tk.StringVar(value="")
         self.option_buttons = []
         self.answer_editor = None
+        self.cursor_label = None
         self.output_widget = None
         self.submit_button = None
         self.test_button = None
@@ -307,6 +316,8 @@ class ProgrammingChallengeApp:
         elif self.current_page == "quiz":
             saved_code = self.ambil_jawaban() if self.level != "noob" else None
             self.show_quiz_page(preserve_code=saved_code)
+        elif self.current_page == "result" and self.last_result is not None:
+            self.show_result_page(*self.last_result)
         elif self.current_page == "leaderboard":
             self.show_leaderboard()
         elif self.current_page == "achievement":
@@ -332,6 +343,26 @@ class ProgrammingChallengeApp:
         if self.game_active and not self.submitting:
             self.submit_answer()
         return "break"
+
+    def test_run_shortcut(self, event=None):
+        if self.active_popup is not None and self.active_popup.winfo_exists():
+            return "break"
+        if self.game_active and not self.submitting and self.level != "noob":
+            self.test_run_code()
+        return "break"
+
+    def pilih_angka_noob(self, indeks):
+        if self.active_popup is not None and self.active_popup.winfo_exists():
+            return None
+        if self.current_page != "quiz" or self.level != "noob":
+            return None
+        if not self.game_active or self.submitting:
+            return None
+        if 0 <= indeks < len(self.option_buttons):
+            _tombol, opt_str = self.option_buttons[indeks]
+            self.pilih_jawaban_noob(opt_str)
+            return "break"
+        return None
 
     def stop_timer(self):
         if self.timer_job is not None:
@@ -1097,7 +1128,7 @@ class ProgrammingChallengeApp:
         entries = self.load_leaderboard()
         milik_pemain = [
             item for item in entries
-            if item.get("username", "") == self.username and self.username
+            if item.get("username", "").casefold() == self.username.casefold() and self.username
         ]
         total_skor = sum(self.total_skor_pemain(item) for item in milik_pemain)
         jumlah_misi = len(milik_pemain)
@@ -1107,7 +1138,7 @@ class ProgrammingChallengeApp:
             skor_terbaik = max(self.total_skor_pemain(item) for item in milik_pemain)
             for nomor, item in enumerate(entries, start=1):
                 if (
-                    item.get("username", "") == self.username
+                    item.get("username", "").casefold() == self.username.casefold()
                     and self.total_skor_pemain(item) == skor_terbaik
                 ):
                     peringkat = f"#{nomor}"
@@ -1261,6 +1292,7 @@ class ProgrammingChallengeApp:
         self.streak = 0
         self.hints_used = 0
         self.active_hint_data = None
+        self.last_result = None
         self.question_number = 1
         self.submitting = False
         self.result_saved = False
@@ -1312,6 +1344,7 @@ class ProgrammingChallengeApp:
         self.clear_screen()
         self.option_buttons = []
         self.answer_editor = None
+        self.cursor_label = None
         self.output_widget = None
         self.submit_button = None
         self.test_button = None
@@ -1483,9 +1516,9 @@ class ProgrammingChallengeApp:
         ).pack(side="left", padx=6, pady=12)
 
         info_kanan = (
-            "PILIH JAWABAN LALU TEKAN KIRIM JAWABAN"
+            "TEKAN ANGKA 1–4 ATAU KLIK PILIHAN LALU KIRIM JAWABAN"
             if self.level == "noob"
-            else "GUNAKAN UJI KODE, RESET, ATAU PETUNJUK SEBELUM MENGIRIM"
+            else "F5 UJI KODE  •  CTRL + ENTER KIRIM JAWABAN"
         )
         self.label(
             footer,
@@ -1751,12 +1784,12 @@ class ProgrammingChallengeApp:
 
         current_val = self.selected_answer.get()
 
-        for option_text in options:
+        for indeks, option_text in enumerate(options):
             opt_str = str(option_text)
             is_selected = opt_str == current_val
             tombol = self.button(
                 parent,
-                opt_str,
+                f"[{indeks + 1}]  {opt_str}",
                 lambda jawaban=opt_str: self.pilih_jawaban_noob(jawaban),
                 color=self.c["hover"] if is_selected else self.c["panel2"],
                 hover_color=self.c["hover"],
@@ -1789,13 +1822,24 @@ class ProgrammingChallengeApp:
             if preserve_code is not None
             else self.current_question.get("starter_code", "")
         )
+
+        editor_header = self.frame(parent, self.c["panel"])
+        editor_header.pack(fill="x", pady=(0, 6))
         self.label(
-            parent,
+            editor_header,
             "EDITOR PYTHON 3",
             8,
             self.c["blue"],
             "bold"
-        ).pack(anchor="w", pady=(0, 6))
+        ).pack(side="left")
+        self.cursor_label = self.label(
+            editor_header,
+            "Baris 1, Kolom 1",
+            8,
+            self.c["muted"],
+            "bold"
+        )
+        self.cursor_label.pack(side="right")
 
         editor_frame = self.frame(parent, self.c["panel3"])
         editor_frame.pack(fill="both", expand=True)
@@ -1827,9 +1871,55 @@ class ProgrammingChallengeApp:
         horizontal.configure(command=self.answer_editor.xview)
         self.answer_editor.insert("1.0", starter_code)
         self.answer_editor.focus_set()
-        self.answer_editor.bind("<Tab>", lambda e: (e.widget.insert("insert", "    "), "break")[1])
+        self.answer_editor.bind("<Tab>", self.editor_tab)
+        self.answer_editor.bind("<Shift-Tab>", self.editor_shift_tab)
+        self.answer_editor.bind("<ISO_Left_Tab>", self.editor_shift_tab)
+        self.answer_editor.bind("<Return>", self.editor_enter)
         self.answer_editor.bind("<Control-Return>", self.submit_shortcut)
         self.answer_editor.bind("<Control-KP_Enter>", self.submit_shortcut)
+        self.answer_editor.bind("<KeyRelease>", lambda _e: self.update_cursor_pos())
+        self.answer_editor.bind("<ButtonRelease-1>", lambda _e: self.update_cursor_pos())
+        self.update_cursor_pos()
+
+    def editor_tab(self, event):
+        editor = event.widget
+        if editor.tag_ranges("sel"):
+            editor.delete("sel.first", "sel.last")
+        editor.insert("insert", "    ")
+        self.update_cursor_pos()
+        return "break"
+
+    def editor_shift_tab(self, event):
+        editor = event.widget
+        awal_baris = editor.index("insert linestart")
+        isi_baris = editor.get(awal_baris, "insert lineend")
+        jumlah_spasi = len(isi_baris) - len(isi_baris.lstrip(" "))
+        hapus = min(4, jumlah_spasi)
+        if hapus > 0:
+            editor.delete(awal_baris, f"{awal_baris}+{hapus}c")
+        self.update_cursor_pos()
+        return "break"
+
+    def editor_enter(self, event):
+        editor = event.widget
+        if editor.tag_ranges("sel"):
+            editor.delete("sel.first", "sel.last")
+        baris_sekarang = editor.get("insert linestart", "insert")
+        spasi_awal = " " * (len(baris_sekarang) - len(baris_sekarang.lstrip(" ")))
+        if baris_sekarang.rstrip().endswith(":"):
+            spasi_awal += "    "
+        editor.insert("insert", "\n" + spasi_awal)
+        editor.see("insert")
+        self.update_cursor_pos()
+        return "break"
+
+    def update_cursor_pos(self):
+        if self.answer_editor is None or not self.answer_editor.winfo_exists():
+            return
+        if self.cursor_label is None or not self.cursor_label.winfo_exists():
+            return
+        baris, kolom = self.answer_editor.index("insert").split(".")
+        self.cursor_label.configure(text=f"Baris {baris}, Kolom {int(kolom) + 1}")
 
     def reset_code(self):
         if not self.game_active or self.level == "noob" or self.submitting:
@@ -1839,6 +1929,8 @@ class ProgrammingChallengeApp:
         starter_code = self.current_question.get("starter_code", "")
         self.answer_editor.delete("1.0", "end")
         self.answer_editor.insert("1.0", starter_code)
+        self.answer_editor.mark_set("insert", "1.0")
+        self.update_cursor_pos()
         self.tampilkan_konsol("Kode berhasil direset kembali ke kondisi awal.", self.c["blue"])
 
     def update_status(self):
@@ -1886,7 +1978,7 @@ class ProgrammingChallengeApp:
         if self.level == "noob":
             return self.selected_answer.get().strip()
         if self.answer_editor is not None:
-            return self.answer_editor.get("1.0", "end-1c").strip()
+            return self.answer_editor.get("1.0", "end-1c").rstrip()
         return ""
 
     def nonaktifkan_pilihan(self):
@@ -1898,7 +1990,7 @@ class ProgrammingChallengeApp:
             return
 
         jawaban = self.ambil_jawaban()
-        if not jawaban:
+        if not jawaban.strip():
             self.tampilkan_konsol(
                 "Jawaban masih kosong. Pilih atau tulis jawaban terlebih dahulu.",
                 self.c["gold"]
@@ -2006,7 +2098,6 @@ class ProgrammingChallengeApp:
 
     def _draw_mentor_icon(self, canvas, stroke_color):
         canvas.delete("all")
-        # Lingkaran kepala & janggut bergaya ilustrasi mentor
         canvas.create_oval(7, 3, 21, 16, outline=stroke_color, width=1.6)
         canvas.create_arc(5, 11, 23, 26, start=180, extent=180, style="arc", outline=stroke_color, width=1.6)
         canvas.create_line(11, 9, 12, 9, fill=stroke_color, width=1.6)
@@ -2171,15 +2262,26 @@ class ProgrammingChallengeApp:
         self.stop_timer()
         self.sync_engine_state()
 
+        berhasil = self.lives > 0 and self.remaining_time > 0
+        if self.lives <= 0 and self.remaining_time <= 0:
+            alasan_gagal = "Nyawa dan Waktu Habis"
+        elif self.lives <= 0:
+            alasan_gagal = "Nyawa Habis"
+        elif self.remaining_time <= 0:
+            alasan_gagal = "Waktu Habis"
+        else:
+            alasan_gagal = ""
+
         hasil_akhir = self.engine.get_final_result()
         self.result_saved = True
 
         total_skor = hasil_akhir.get("skor_dasar", 0) + hasil_akhir.get("speed_points", 0)
         nilai = hasil_akhir.get("grade", "D")
-        self.show_result_page(total_skor, nilai, hasil_akhir)
+        self.show_result_page(total_skor, nilai, hasil_akhir, berhasil, alasan_gagal)
 
-    def show_result_page(self, total_skor, nilai, hasil):
+    def show_result_page(self, total_skor, nilai, hasil, berhasil=True, alasan_gagal=""):
         self.current_page = "result"
+        self.last_result = (total_skor, nilai, hasil, berhasil, alasan_gagal)
         self.clear_screen()
         main = self.frame(self.root)
         main.pack(fill="both", expand=True)
@@ -2194,6 +2296,13 @@ class ProgrammingChallengeApp:
             pady=28
         )
 
+        warna_status = self.c["green"] if berhasil else self.c["red"]
+        judul_status = (
+            "Misi Berhasil Diselesaikan"
+            if berhasil
+            else f"Misi Gagal — {alasan_gagal}"
+        )
+
         self.label(
             content,
             "LAPORAN MISI / DEBRIEFING",
@@ -2203,9 +2312,9 @@ class ProgrammingChallengeApp:
         ).pack(anchor="w")
         self.label(
             content,
-            "Misi Telah Diselesaikan",
+            judul_status,
             26,
-            self.c["white"],
+            warna_status,
             "bold"
         ).pack(anchor="w", pady=(5, 19))
 
@@ -2213,7 +2322,8 @@ class ProgrammingChallengeApp:
             content,
             self.c["panel"],
             radius=22,
-            tinggi=270
+            tinggi=270,
+            border=warna_status
         )
         panel_outer.pack(fill="x")
         self.label(
@@ -2294,6 +2404,10 @@ class ProgrammingChallengeApp:
             border_color=self.c["border"]
         ).pack(side="left", padx=10)
 
+    def pilih_filter_leaderboard(self, filter_baru):
+        self.leaderboard_filter = filter_baru
+        self.show_leaderboard()
+
     def show_leaderboard(self):
         self.current_page = "leaderboard"
         self.game_active = False
@@ -2326,13 +2440,37 @@ class ProgrammingChallengeApp:
             25,
             self.c["white"],
             "bold"
-        ).pack(anchor="w", pady=(4, 18))
+        ).pack(anchor="w", pady=(4, 12))
+
+        filter_bar = self.frame(content)
+        filter_bar.pack(fill="x", pady=(0, 12))
+        daftar_filter = [
+            ("all", "SEMUA"),
+            ("noob", "NOOB"),
+            ("pro", "PRO"),
+            ("hacker", "HACKER")
+        ]
+        for kode, teks_btn in daftar_filter:
+            aktif = self.leaderboard_filter == kode
+            self.button(
+                filter_bar,
+                teks_btn,
+                lambda v=kode: self.pilih_filter_leaderboard(v),
+                color=self.c["blue"] if aktif else self.c["panel2"],
+                hover_color=self.c["blue_hover"] if aktif else self.c["hover"],
+                text_color=self.c["btn_text_dark"] if aktif else self.c["white"],
+                border_color="" if aktif else self.c["border"],
+                radius=10,
+                padx=14,
+                pady=6,
+                font=("Segoe UI", 8, "bold")
+            ).pack(side="left", padx=(0, 8))
 
         table_outer, table_frame = self.rounded_panel(
             content,
             self.c["panel"],
             radius=20,
-            tinggi=520
+            tinggi=470
         )
         table_outer.pack(fill="both", expand=True)
         table_canvas = tk.Canvas(
@@ -2385,23 +2523,37 @@ class ProgrammingChallengeApp:
             ).grid(row=0, column=kolom, sticky="nsew", padx=2, pady=2)
 
         entries = self.load_leaderboard()
+        if self.leaderboard_filter != "all":
+            entries = [
+                item for item in entries
+                if str(item.get("level", "")).lower() == self.leaderboard_filter
+            ]
+
         for nomor, item in enumerate(entries, start=1):
+            nama_pilot = str(item.get("username", "Tanpa Nama"))
+            milik_saya = bool(self.username) and nama_pilot.casefold() == self.username.casefold()
             warna_baris = self.c["panel"] if nomor % 2 else self.c["panel2"]
             values = [
                 f"#{nomor}",
-                item.get("username", "Tanpa Nama"),
+                f"{nama_pilot} (Kamu)" if milik_saya else nama_pilot,
                 str(item.get("level", "-")).upper(),
                 str(item.get("skor_dasar", 0)),
                 str(item.get("speed_points", 0)),
                 str(item.get("grade", "-"))
             ]
             for kolom, nilai in enumerate(values):
+                if kolom == 0:
+                    warna_teks = self.c["gold"]
+                elif milik_saya:
+                    warna_teks = self.c["green"]
+                else:
+                    warna_teks = self.c["white"]
                 tk.Label(
                     table,
                     text=nilai,
                     bg=warna_baris,
-                    fg=self.c["gold"] if kolom == 0 else self.c["white"],
-                    font=("Segoe UI", 9, "bold" if kolom == 0 else "normal"),
+                    fg=warna_teks,
+                    font=("Segoe UI", 9, "bold" if kolom == 0 or milik_saya else "normal"),
                     padx=8,
                     pady=12,
                     anchor="center"
@@ -2410,7 +2562,7 @@ class ProgrammingChallengeApp:
         if not entries:
             self.label(
                 content,
-                "Belum ada catatan misi.",
+                "Belum ada catatan misi untuk filter ini.",
                 10,
                 self.c["muted"]
             ).pack(anchor="w", pady=12)
@@ -2460,7 +2612,7 @@ class ProgrammingChallengeApp:
 
         entries = [
             item for item in self.load_leaderboard()
-            if item.get("username", "") == self.username and self.username
+            if item.get("username", "").casefold() == self.username.casefold() and self.username
         ]
         total_misi = len(entries)
         total_skor = sum(self.total_skor_pemain(item) for item in entries)
