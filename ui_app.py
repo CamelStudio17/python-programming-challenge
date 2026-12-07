@@ -1873,7 +1873,10 @@ class ProgrammingChallengeApp:
         self.answer_editor.focus_set()
         self.answer_editor.bind("<Tab>", self.editor_tab)
         self.answer_editor.bind("<Shift-Tab>", self.editor_shift_tab)
-        self.answer_editor.bind("<ISO_Left_Tab>", self.editor_shift_tab)
+        try:
+            self.answer_editor.bind("<ISO_Left_Tab>", self.editor_shift_tab)
+        except tk.TclError:
+            pass
         self.answer_editor.bind("<Return>", self.editor_enter)
         self.answer_editor.bind("<Control-Return>", self.submit_shortcut)
         self.answer_editor.bind("<Control-KP_Enter>", self.submit_shortcut)

@@ -1,7 +1,45 @@
 import json
+import os
 import random
 from datetime import datetime
 from auto_grader import grade_answer, preview_code
+
+
+KONFIG_LEVEL = {
+    "noob": {
+        "skor_soal": 20,
+        "batas_cepat": (12, 25, 40),
+        "poin_cepat": (10, 6, 3),
+        "bonus_waktu": 15,
+        "bonus_akurasi": 3,
+        "penalti_hint": 15,
+        "bonus_kombo_poin": 10,
+        "bonus_kombo_waktu": 15,
+        "bonus_nyawa_utuh": 15,
+    },
+    "pro": {
+        "skor_soal": 30,
+        "batas_cepat": (35, 65, 100),
+        "poin_cepat": (15, 10, 5),
+        "bonus_waktu": 25,
+        "bonus_akurasi": 5,
+        "penalti_hint": 20,
+        "bonus_kombo_poin": 15,
+        "bonus_kombo_waktu": 20,
+        "bonus_nyawa_utuh": 20,
+    },
+    "hacker": {
+        "skor_soal": 40,
+        "batas_cepat": (60, 110, 160),
+        "poin_cepat": (20, 14, 7),
+        "bonus_waktu": 35,
+        "bonus_akurasi": 8,
+        "penalti_hint": 25,
+        "bonus_kombo_poin": 20,
+        "bonus_kombo_waktu": 25,
+        "bonus_nyawa_utuh": 25,
+    },
+}
 
 
 class QuizEngine:
@@ -24,10 +62,78 @@ class QuizEngine:
         self.total_dijawab = 0
         self.waktu_per_soal = []
         self.soal_salah = []
+        self.bonus_nyawa_utuh = 0
 
         self.max_hints = 3
         self.hints_used = 0
         self.hint_terpakai = False
+
+        self._pastikan_file_leaderboard()
+
+    def _konfig_aktif(self) -> dict:
+        return KONFIG_LEVEL.get(self.level, KONFIG_LEVEL["noob"])
+
+    def _pastikan_file_leaderboard(self):
+        folder = os.path.dirname(self.leaderboard_file)
+        if folder and not os.path.exists(folder):
+            os.makedirs(folder, exist_ok=True)
+
+        if not os.path.exists(self.leaderboard_file):
+            with open(self.leaderboard_file, "w", encoding="utf-8") as file:
+                json.dump([], file, indent=2)
+            return
+
+        try:
+            with open(self.leaderboard_file, "r", encoding="utf-8") as file:
+                data = json.load(file)
+            if not isinstance(data, list):
+                raise ValueError("Format leaderboard bukan list")
+        except (json.JSONDecodeError, ValueError):
+            with open(self.leaderboard_file, "w", encoding="utf-8") as file:
+                json.dump([], file, indent=2)
+
+    def _validasi_daftar_soal(self, daftar_soal: list, level: str) -> list:
+        soal_valid = []
+        if not isinstance(daftar_soal, list):
+            return soal_valid
+
+        for soal in daftar_soal:
+            if not isinstance(soal, dict):
+                continue
+            if not isinstance(soal.get("question"), str) or not soal["question"].strip():
+                continue
+
+            if level == "noob":
+                opsi = soal.get("options")
+                kunci = soal.get("answer")
+                if isinstance(opsi, list) and len(opsi) >= 2 and isinstance(kunci, str) and kunci.strip():
+                    soal_valid.append(soal)
+            elif level == "pro":
+                target = soal.get("expected_output")
+                if isinstance(target, str) and target.strip():
+                    soal_valid.append(soal)
+            elif level == "hacker":
+                nama_fungsi = soal.get("function_name")
+                tes = soal.get("test_cases")
+                if (
+                    isinstance(nama_fungsi, str)
+                    and nama_fungsi.strip()
+                    and isinstance(tes, list)
+                    and len(tes) > 0
+                    and all(
+                        isinstance(t, dict) and isinstance(t.get("inputs"), list) and "expected" in t
+                        for t in tes
+                    )
+                ):
+                    soal_valid.append(soal)
+
+        return soal_valid
+
+    def _bobot_kompleksitas_soal(self, soal: dict) -> int:
+        panjang_pertanyaan = len(soal.get("question", ""))
+        panjang_kode = len(soal.get("code_snippet", "")) + len(soal.get("starter_code", ""))
+        bobot_tes = len(soal.get("test_cases", [])) * 40
+        return panjang_pertanyaan + panjang_kode + bobot_tes
 
     def start_game(self, username: str, level: str) -> dict:
         self.username = username.strip() or "Player"
@@ -44,17 +150,30 @@ class QuizEngine:
         self.total_dijawab = 0
         self.waktu_per_soal = []
         self.soal_salah = []
+        self.bonus_nyawa_utuh = 0
 
         self.max_hints = 3
         self.hints_used = 0
         self.hint_terpakai = False
 
-        with open(self.question_file, "r", encoding="utf-8") as file:
-            semua_soal = json.load(file)
+        if not os.path.exists(self.question_file):
+            raise FileNotFoundError(f"File bank soal '{self.question_file}' tidak ditemukan.")
 
-        daftar_soal = semua_soal.get(self.level, [])
+        try:
+            with open(self.question_file, "r", encoding="utf-8") as file:
+                semua_soal = json.load(file)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"Format JSON pada '{self.question_file}' rusak: {error}")
+
+        if not isinstance(semua_soal, dict):
+            raise ValueError("Struktur utama questions.json harus berupa dictionary.")
+
+        daftar_mentah = semua_soal.get(self.level, [])
+        daftar_soal = self._validasi_daftar_soal(daftar_mentah, self.level)
         jumlah_ambil = min(5, len(daftar_soal))
-        self.soal_terpilih = random.sample(daftar_soal, jumlah_ambil)
+
+        soal_acak = random.sample(daftar_soal, jumlah_ambil)
+        self.soal_terpilih = sorted(soal_acak, key=self._bobot_kompleksitas_soal)
 
         return self.soal_terpilih[0] if self.soal_terpilih else {}
 
@@ -94,12 +213,15 @@ class QuizEngine:
                 "speed_points": self.speed_points
             }
 
+        penalti_waktu = self._konfig_aktif()["penalti_hint"]
         self.hints_used += 1
         self.hint_terpakai = True
+        self.sisa_waktu = max(1, self.sisa_waktu - penalti_waktu)
 
+        teks_hint = self._ambil_teks_hint(soal)
         return {
             "success": True,
-            "hint": self._ambil_teks_hint(soal),
+            "hint": f"{teks_hint} (-{penalti_waktu} detik)",
             "hints_used": self.hints_used,
             "max_hints": self.max_hints,
             "sisa_waktu": self.sisa_waktu,
@@ -112,7 +234,7 @@ class QuizEngine:
 
         if self.level == "noob":
             kunci = soal.get("answer", "").strip().upper()
-            if "." in kunci:
+            if "." in kunci and kunci.split(".")[0].strip() in ["A", "B", "C", "D"]:
                 kunci = kunci.split(".")[0].strip()
             opsi_salah = [h for h in ["A", "B", "C", "D"] if h != kunci]
             eliminasi = random.choice(opsi_salah) if opsi_salah else ""
@@ -123,42 +245,53 @@ class QuizEngine:
             return f"Pastikan fungsi '{soal.get('function_name', '')}' menggunakan 'return' untuk mengembalikan hasil."
 
     def _hitung_poin_kecepatan(self, time_taken: float) -> int:
-        pengali_level = {"noob": 1, "pro": 3, "hacker": 6}
-        faktor = pengali_level.get(self.level, 1)
+        konfig = self._konfig_aktif()
+        batas_1, batas_2, batas_3 = konfig["batas_cepat"]
+        poin_1, poin_2, poin_3 = konfig["poin_cepat"]
 
-        if time_taken <= 5 * faktor:
-            return 10
-        elif time_taken <= 10 * faktor:
-            return 6
-        elif time_taken <= 20 * faktor:
-            return 3
+        if time_taken <= batas_1:
+            return poin_1
+        elif time_taken <= batas_2:
+            return poin_2
+        elif time_taken <= batas_3:
+            return poin_3
         return 0
 
     def submit_answer(self, user_answer: str, time_taken: float) -> dict:
         soal_sekarang = self.soal_terpilih[self.index_soal]
         hasil_cek = grade_answer(self.level, soal_sekarang, user_answer)
+        konfig = self._konfig_aktif()
 
         self.total_dijawab += 1
         self.waktu_per_soal.append(time_taken)
 
         bonus_speed = 0
+        bonus_akurasi = 0
         combo_bonus = 0
+        pesan_hasil = hasil_cek["message"]
 
         if hasil_cek["is_correct"]:
             self.benar_count += 1
-            self.skor_dasar += 20
-            self.sisa_waktu += 20
+            self.skor_dasar += konfig["skor_soal"]
+            self.sisa_waktu += konfig["bonus_waktu"]
+
             bonus_speed = self._hitung_poin_kecepatan(time_taken)
-            self.speed_points += bonus_speed
+            if not self.hint_terpakai:
+                bonus_akurasi = konfig["bonus_akurasi"]
+
+            self.speed_points += bonus_speed + bonus_akurasi
 
             self.streak += 1
             if self.streak > self.max_streak:
                 self.max_streak = self.streak
 
             if self.streak % 3 == 0:
-                combo_bonus = 10
+                combo_bonus = konfig["bonus_kombo_poin"]
                 self.speed_points += combo_bonus
-                self.sisa_waktu += 15
+                self.sisa_waktu += konfig["bonus_kombo_waktu"]
+
+            if bonus_akurasi > 0:
+                pesan_hasil += f"\nBonus mandiri tanpa petunjuk: +{bonus_akurasi} poin"
         else:
             self.nyawa -= 1
             self.streak = 0
@@ -170,11 +303,17 @@ class QuizEngine:
         game_over = (self.nyawa <= 0) or (self.sisa_waktu <= 0) or (self.index_soal >= len(self.soal_terpilih))
         soal_berikutnya = None if game_over else self.soal_terpilih[self.index_soal]
 
+        if game_over and self.nyawa == 2 and self.sisa_waktu > 0 and self.index_soal >= len(self.soal_terpilih):
+            self.bonus_nyawa_utuh = konfig["bonus_nyawa_utuh"]
+            self.speed_points += self.bonus_nyawa_utuh
+            pesan_hasil += f"\nBonus nyawa utuh: +{self.bonus_nyawa_utuh} poin"
+
         return {
             "is_correct": hasil_cek["is_correct"],
             "output": hasil_cek["output"],
-            "message": hasil_cek["message"],
+            "message": pesan_hasil,
             "bonus_speed": bonus_speed,
+            "bonus_akurasi": bonus_akurasi,
             "combo_bonus": combo_bonus,
             "streak": self.streak,
             "skor_dasar": self.skor_dasar,
@@ -186,24 +325,32 @@ class QuizEngine:
             "next_question": soal_berikutnya
         }
 
-    def _tentukan_grade(self) -> str:
-        if self.skor_dasar == 100:
-            if self.speed_points >= 50:
-                return "S"
-            elif self.speed_points >= 30:
-                return "A+"
-            elif self.speed_points >= 15:
-                return "A"
-            return "A-"
-        elif self.skor_dasar == 80:
-            if self.speed_points >= 24:
-                return "B+"
-            elif self.speed_points >= 10:
-                return "B"
-            return "B-"
-        elif self.skor_dasar == 60:
-            if self.speed_points >= 15:
-                return "C+"
+    def _tentukan_grade(self, misi_tuntas: bool) -> str:
+        konfig = self._konfig_aktif()
+        jumlah_soal = max(1, len(self.soal_terpilih))
+        skor_maks = (
+            jumlah_soal * (konfig["skor_soal"] + konfig["poin_cepat"][0] + konfig["bonus_akurasi"])
+            + (jumlah_soal // 3) * konfig["bonus_kombo_poin"]
+            + konfig["bonus_nyawa_utuh"]
+        )
+
+        total_skor = self.skor_dasar + self.speed_points
+        rasio = (total_skor / skor_maks) * 100 if skor_maks > 0 else 0.0
+
+        if not misi_tuntas:
+            return "C" if rasio >= 35 else "D"
+
+        if rasio >= 88:
+            return "S"
+        elif rasio >= 78:
+            return "A+"
+        elif rasio >= 68:
+            return "A"
+        elif rasio >= 58:
+            return "B+"
+        elif rasio >= 48:
+            return "B"
+        elif rasio >= 35:
             return "C"
         return "D"
 
@@ -213,29 +360,52 @@ class QuizEngine:
         tanggal_main = datetime.now().strftime("%d %b %Y")
         total_skor = self.skor_dasar + self.speed_points
 
+        misi_tuntas = (
+            self.nyawa > 0
+            and self.sisa_waktu > 0
+            and self.index_soal >= len(self.soal_terpilih)
+        )
+        status_misi = "SELESAI" if misi_tuntas else "GAGAL"
+
+        data_lama = self.get_leaderboard(limit=0)
+        skor_pribadi_lama = [
+            r.get("score", r.get("skor_dasar", 0) + r.get("speed_points", 0))
+            for r in data_lama
+            if str(r.get("username", "")).casefold() == self.username.casefold()
+            and str(r.get("level", "")).lower() == self.level
+        ]
+        rekor_sebelumnya = max(skor_pribadi_lama) if skor_pribadi_lama else 0
+        is_new_high_score = total_skor > rekor_sebelumnya and total_skor > 0
+
         hasil_akhir = {
             "username": self.username,
             "level": self.level,
+            "status_misi": status_misi,
             "skor_dasar": self.skor_dasar,
             "speed_points": self.speed_points,
             "score": total_skor,
-            "grade": self._tentukan_grade(),
+            "grade": self._tentukan_grade(misi_tuntas),
             "date": tanggal_main,
             "mission_date": tanggal_main,
             "akurasi": akurasi,
             "rata_rata_waktu": rata_waktu,
             "max_streak": self.max_streak,
+            "hints_used": self.hints_used,
+            "bonus_nyawa_utuh": self.bonus_nyawa_utuh,
+            "is_new_high_score": is_new_high_score,
+            "rekor_sebelumnya": rekor_sebelumnya,
             "soal_salah": self.soal_salah
         }
 
-        data_lama = self.get_leaderboard(limit=0)
         data_lama.append(hasil_akhir)
+        self._pastikan_file_leaderboard()
         with open(self.leaderboard_file, "w", encoding="utf-8") as file:
             json.dump(data_lama, file, indent=2)
 
         return hasil_akhir
 
     def get_leaderboard(self, level_filter="all", limit=10) -> list:
+        self._pastikan_file_leaderboard()
         try:
             with open(self.leaderboard_file, "r", encoding="utf-8") as file:
                 records = json.load(file)
