@@ -534,7 +534,7 @@ class ProgrammingChallengeApp:
         self.result_saved = False
         self.fullscreen = False
 
-        self.page_name = "dashboard"
+        self.page_name = "login"
         self.last_result = None
         self.dialog_aktif = None
         self.draft_code = None
@@ -568,7 +568,7 @@ class ProgrammingChallengeApp:
         self.selected_answer = tk.StringVar(value="")
 
         self.reset_referensi()
-        self.show_dashboard()
+        self.show_login_page()
 
     @property
     def c(self):
@@ -736,7 +736,6 @@ class ProgrammingChallengeApp:
                 if isinstance(widget, tk.Toplevel):
                     continue
                 widget.destroy()
-            c = self.c
             self.app_shell = self.frame(self.root, "background")
             self.app_shell.pack(fill="both", expand=True)
             self.buat_sidebar(self.app_shell, aktif)
@@ -764,7 +763,7 @@ class ProgrammingChallengeApp:
         self.lepas_roda_mouse()
         self.reset_referensi()
 
-        if nama == "quiz":
+        if nama in ("quiz", "login"):
             self.clear_screen()
             return None
 
@@ -839,7 +838,9 @@ class ProgrammingChallengeApp:
         self.root.configure(bg=self.c["background"])
         self.hancurkan_shell()
         nama = self.page_name
-        if nama == "quiz":
+        if nama == "login":
+            self.show_login_page()
+        elif nama == "quiz":
             self.show_quiz_page()
             if self.game_active and self.timer_job is None:
                 self.schedule_timer()
@@ -1040,6 +1041,72 @@ class ProgrammingChallengeApp:
         kanvas.create_oval(32 * s, 12 * s, 37 * s, 17 * s, fill=c["gold"], outline="")
         return kanvas
 
+    # ------------------------------------------------------------ login awal
+
+    def show_login_page(self):
+        self.mulai_halaman("login")
+        c = self.c
+
+        luar = self.frame(self.root, "background")
+        luar.pack(fill="both", expand=True)
+
+        atas = self.frame(luar)
+        atas.pack(fill="x", padx=28, pady=(20, 0))
+        self.theme_switch(atas).pack(side="right")
+
+        tengah = self.frame(luar)
+        tengah.place(relx=0.5, rely=0.48, anchor="center")
+
+        panel_o, kartu = self.rounded_panel(
+            tengah, "panel", radius=28, tinggi=380, lebar=470, border="blue", inset=28
+        )
+        panel_o.pack()
+
+        merek = self.frame(kartu)
+        merek.pack(fill="x", pady=(0, 16))
+        self.logo(merek, 44).pack(side="left", padx=(0, 12))
+        teks_merek = self.frame(merek)
+        teks_merek.pack(side="left")
+        self.label(teks_merek, "PyChallenge", 17, "white", "bold").pack(anchor="w")
+        self.label(teks_merek, "PERBATASAN KOSMIK", 8, "blue", "bold").pack(anchor="w")
+
+        self.label(kartu, "Masuk sebagai Pilot", 20, "white", "bold").pack(anchor="w")
+        self.label(
+            kartu,
+            "Masukkan username satu kali di awal untuk memulai misi dan menyimpan skor ke papan peringkat.",
+            10, "muted", justify="left", anchor="w", wraplength=405
+        ).pack(fill="x", pady=(6, 18))
+
+        self.label(kartu, "Username pilot", 9, "muted", "bold").pack(anchor="w")
+        nama_var = tk.StringVar(value=self.username)
+        kolom, entry = self.rounded_field(kartu, nama_var, tinggi=46)
+        kolom.pack(fill="x", pady=(6, 0))
+        galat = self.label(kartu, " ", 9, "red", "bold")
+        galat.pack(anchor="w", pady=(6, 10))
+
+        def proses_masuk(_event=None):
+            nama = nama_var.get().strip()
+            if not nama:
+                galat.configure(text="Username tidak boleh kosong.")
+                entry.focus_set()
+                return
+            if len(nama) > 20:
+                galat.configure(text="Username maksimal 20 karakter.")
+                entry.focus_set()
+                return
+            self.username = nama
+            self.show_dashboard()
+
+        self.button(
+            kartu, "Masuk ke Dashboard  →", proses_masuk,
+            "primary", height=46, stretch=True
+        ).pack(side="bottom", fill="x")
+
+        entry.bind("<Return>", proses_masuk)
+        if self.username:
+            entry.select_range(0, "end")
+        self.root.after(60, entry.focus_set)
+
     # --------------------------------------------------------------- dialog
 
     def buka_dialog(self, lebar, tinggi, aksen=None, on_close=None):
@@ -1095,20 +1162,22 @@ class ProgrammingChallengeApp:
     def show_start_dialog(self):
         if self.dialog_aktif is not None:
             return
+        if not self.username.strip():
+            self.show_login_page()
+            return
+
         c = self.c
-        dialog = self.buka_dialog(480, 610)
+        dialog = self.buka_dialog(480, 470)
         body = dialog.body
         self.label(body, "INISIASI MISI", 9, "gold", "bold").pack(anchor="w")
-        self.label(body, "Siapkan peluncuranmu", 20, "white", "bold").pack(anchor="w", pady=(4, 18))
+        self.label(body, "Pilih planet tujuan", 20, "white", "bold").pack(anchor="w", pady=(4, 12))
 
-        self.label(body, "Identitas pilot", 9, "muted", "bold").pack(anchor="w")
-        nama_var = tk.StringVar(value=self.username)
-        kolom, entry = self.rounded_field(body, nama_var)
-        kolom.pack(fill="x", pady=(6, 0))
-        galat = self.label(body, " ", 9, "red")
-        galat.pack(anchor="w", pady=(4, 0))
+        info_pilot = self.frame(body)
+        info_pilot.pack(fill="x", pady=(0, 14))
+        self.label(info_pilot, "Pilot aktif:", 9, "muted").pack(side="left")
+        self.label(info_pilot, self.username, 10, "blue", "bold").pack(side="left", padx=(6, 0))
 
-        self.label(body, "Tujuan misi", 9, "muted", "bold").pack(anchor="w", pady=(12, 6))
+        self.label(body, "Tujuan misi", 9, "muted", "bold").pack(anchor="w", pady=(0, 6))
         level_var = tk.StringVar(value=self.selected_level)
         gambar_baris = []
 
@@ -1145,16 +1214,6 @@ class ProgrammingChallengeApp:
             gambar_baris.append(gambar)
 
         def luncurkan(_event=None):
-            nama = nama_var.get().strip()
-            if not nama:
-                galat.configure(text="Masukkan nama pengguna terlebih dahulu.")
-                entry.focus_set()
-                return
-            if len(nama) > 20:
-                galat.configure(text="Nama pengguna maksimal 20 karakter.")
-                entry.focus_set()
-                return
-            self.username = nama
             self.level = level_var.get()
             self.selected_level = self.level
             dialog.close()
@@ -1162,8 +1221,7 @@ class ProgrammingChallengeApp:
 
         self.button(body, "Mulai misi  →", luncurkan, "primary", height=46, stretch=True).pack(
             side="bottom", fill="x")
-        entry.bind("<Return>", luncurkan)
-        entry.focus_set()
+        dialog.top.bind("<Return>", luncurkan)
 
     # ---------------------------------------------------------------- sidebar
 
@@ -1322,6 +1380,8 @@ class ProgrammingChallengeApp:
         self.label(judul, sapaan, 21, "white", "bold").pack(anchor="w", pady=(2, 0))
         self.button(atas, "Layar penuh", self.toggle_fullscreen, "ghost", height=34,
                     size=9).pack(side="right")
+        self.button(atas, "Ganti pilot", self.show_login_page, "secondary", height=34,
+                    size=9, padx=14).pack(side="right", padx=(0, 8))
 
         hero_o, hero = self.rounded_panel(isi, "panel", radius=24, tinggi=248, inset=6)
         hero_o.pack(fill="x", pady=(0, 16))
@@ -2506,7 +2566,7 @@ class ProgrammingChallengeApp:
         self.filter_pembahasan = "SEMUA"
         self.show_result_page(total_skor, nilai, hasil_akhir)
 
-# ------------------------------------------------------- hasil & pembahasan
+    # ------------------------------------------------------- hasil & pembahasan
 
     def gulir_ke_pembahasan(self):
         if not self.hidup(self.result_scroll_canvas) or not self.hidup(self.review_anchor):
@@ -2843,6 +2903,7 @@ class ProgrammingChallengeApp:
             self.render_daftar_pembahasan()
 
         self.tampilkan_halaman_shell(halaman)
+
     # ------------------------------------------------------------ leaderboard
 
     def ganti_filter_peringkat(self, nama):
@@ -3076,7 +3137,7 @@ class ProgrammingChallengeApp:
         self.label(panel, "Fitur utama aplikasi", 9, "gold", "bold").pack(anchor="w", pady=(0, 8))
         for item in (
             "Tiga tingkat kesulitan berjenjang: Noob (Pilihan Ganda), Pro (Perbaikan Kode), dan Hacker (Fungsi & Test Case).",
-            "Lima soal acak per sesi yang diurutkan bertahap dari yang paling ringan hingga paling menantang.",
+            "Lima soal acak per sesi yang bebas pengulangan antaronde agar setiap misi terasa baru.",
             "Editor kode dengan nomor baris, pewarnaan sintaks, auto-indent, uji kode (F5), dan proteksi infinite loop.",
             "Penilaian adil: skor dasar per level, bonus kecepatan, bonus mandiri tanpa petunjuk, kombo 3x, dan bonus nyawa utuh.",
             "Pembahasan soal lengkap di akhir misi, penyimpanan riwayat ke JSON, papan peringkat per level, pencapaian, dan mode gelap/terang.",

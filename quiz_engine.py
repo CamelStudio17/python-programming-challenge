@@ -43,6 +43,9 @@ KONFIG_LEVEL = {
 
 
 class QuizEngine:
+    _riwayat_global = {"noob": set(), "pro": set(), "hacker": set()}
+    _ronde_terakhir_global = {"noob": set(), "pro": set(), "hacker": set()}
+
     def __init__(self, question_file="data/questions.json", leaderboard_file="data/leaderboard.json"):
         self.question_file = question_file
         self.leaderboard_file = leaderboard_file
@@ -130,11 +133,59 @@ class QuizEngine:
 
         return soal_valid
 
-    def _bobot_kompleksitas_soal(self, soal: dict) -> int:
-        panjang_pertanyaan = len(soal.get("question", ""))
-        panjang_kode = len(soal.get("code_snippet", "")) + len(soal.get("starter_code", ""))
-        bobot_tes = len(soal.get("test_cases", [])) * 40
-        return panjang_pertanyaan + panjang_kode + bobot_tes
+    def _kunci_unik_soal(self, soal: dict) -> str:
+        soal_id = str(soal.get("id", "")).strip()
+        if soal_id:
+            return soal_id
+        return str(soal.get("question", "")).strip()
+
+    def _deduplikasi_soal(self, daftar_soal: list) -> list:
+        hasil = []
+        terlihat = set()
+        for soal in daftar_soal:
+            kunci = self._kunci_unik_soal(soal)
+            if kunci and kunci not in terlihat:
+                terlihat.add(kunci)
+                hasil.append(soal)
+        return hasil
+
+    def _pilih_soal_acak(self, daftar_soal: list, jumlah_ambil: int) -> list:
+        if jumlah_ambil <= 0 or not daftar_soal:
+            return []
+
+        terpakai = self._riwayat_global.setdefault(self.level, set())
+        ronde_lalu = self._ronde_terakhir_global.setdefault(self.level, set())
+
+        belum_dipakai = [s for s in daftar_soal if self._kunci_unik_soal(s) not in terpakai]
+
+        if len(belum_dipakai) >= jumlah_ambil:
+            terpilih = random.sample(belum_dipakai, jumlah_ambil)
+        else:
+            terpilih = list(belum_dipakai)
+            kunci_terpilih = {self._kunci_unik_soal(s) for s in terpilih}
+            sisa_butuh = jumlah_ambil - len(terpilih)
+
+            kandidat_ulang = [
+                s for s in daftar_soal
+                if self._kunci_unik_soal(s) not in kunci_terpilih
+                and self._kunci_unik_soal(s) not in ronde_lalu
+            ]
+            if len(kandidat_ulang) < sisa_butuh:
+                kandidat_ulang = [
+                    s for s in daftar_soal
+                    if self._kunci_unik_soal(s) not in kunci_terpilih
+                ]
+
+            terpilih.extend(random.sample(kandidat_ulang, min(sisa_butuh, len(kandidat_ulang))))
+            terpakai.clear()
+
+        random.shuffle(terpilih)
+
+        kunci_baru = {self._kunci_unik_soal(s) for s in terpilih}
+        terpakai.update(kunci_baru)
+        self._ronde_terakhir_global[self.level] = kunci_baru
+
+        return terpilih
 
     def start_game(self, username: str, level: str) -> dict:
         self.username = username.strip() or "Player"
@@ -171,11 +222,10 @@ class QuizEngine:
             raise ValueError("Struktur utama questions.json harus berupa dictionary.")
 
         daftar_mentah = semua_soal.get(self.level, [])
-        daftar_soal = self._validasi_daftar_soal(daftar_mentah, self.level)
+        daftar_soal = self._deduplikasi_soal(self._validasi_daftar_soal(daftar_mentah, self.level))
         jumlah_ambil = min(5, len(daftar_soal))
 
-        soal_acak = random.sample(daftar_soal, jumlah_ambil)
-        self.soal_terpilih = sorted(soal_acak, key=self._bobot_kompleksitas_soal)
+        self.soal_terpilih = self._pilih_soal_acak(daftar_soal, jumlah_ambil)
 
         return self.soal_terpilih[0] if self.soal_terpilih else {}
 
