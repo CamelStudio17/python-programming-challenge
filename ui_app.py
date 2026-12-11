@@ -2506,7 +2506,7 @@ class ProgrammingChallengeApp:
         self.filter_pembahasan = "SEMUA"
         self.show_result_page(total_skor, nilai, hasil_akhir)
 
-    # ------------------------------------------------------- hasil & pembahasan
+# ------------------------------------------------------- hasil & pembahasan
 
     def gulir_ke_pembahasan(self):
         if not self.hidup(self.result_scroll_canvas) or not self.hidup(self.review_anchor):
@@ -2517,6 +2517,25 @@ class ProgrammingChallengeApp:
             return
         y_target = max(0, self.review_anchor.winfo_y() - 12)
         self.result_scroll_canvas.yview_moveto(min(1.0, y_target / bbox[3]))
+
+    def gulir_ke_atas_laporan(self):
+        if self.hidup(self.result_scroll_canvas):
+            self.result_scroll_canvas.yview_moveto(0.0)
+
+    def _buat_lencana_status(self, parent, teks, warna_key):
+        c = self.c
+        warna = c.get(warna_key, warna_key)
+        latar = parent.cget("bg")
+        isi_pill = mix(latar, warna, 0.18)
+        kanvas = tk.Canvas(parent, height=24, bg=latar, highlightthickness=0, bd=0)
+        probe = kanvas.create_text(0, 0, text=teks, anchor="nw", font=(FONT, 8, "bold"))
+        box = kanvas.bbox(probe)
+        kanvas.delete(probe)
+        lebar = ((box[2] - box[0]) if box else len(teks) * 7) + 22
+        kanvas.configure(width=lebar)
+        rounded_shape(kanvas, 1, 1, lebar - 2, 22, 11, fill=isi_pill, outline=warna, width=1)
+        kanvas.create_text(lebar / 2, 12, text=teks, fill=warna, font=(FONT, 8, "bold"))
+        return kanvas
 
     def ganti_filter_pembahasan(self, kategori):
         if self.filter_pembahasan == kategori:
@@ -2529,6 +2548,11 @@ class ProgrammingChallengeApp:
                     c, "optionon" if nama == kategori else "secondary", btn.cget("bg"))
                 btn.set_style(gaya)
         self.render_daftar_pembahasan()
+        if self.hidup(self.result_scroll_canvas):
+            self.root.update_idletasks()
+            self.result_scroll_canvas.configure(
+                scrollregion=self.result_scroll_canvas.bbox("all")
+            )
 
     def render_daftar_pembahasan(self):
         if not self.hidup(self.review_list_frame):
@@ -2545,49 +2569,57 @@ class ProgrammingChallengeApp:
             items = list(self.review_items)
 
         if not items:
+            luar_kosong, box_kosong = self.rounded_panel(
+                self.review_list_frame, "panel", radius=18, tinggi=68, inset=16
+            )
+            luar_kosong.pack(fill="x", pady=6)
             self.label(
-                self.review_list_frame,
-                "Tidak ada soal pada kategori ini.",
+                box_kosong,
+                "Tidak ada soal pada kategori filter ini.",
                 10, "muted"
-            ).pack(anchor="w", pady=12)
+            ).pack(anchor="w")
             return
 
         c = self.c
         for item in items:
             benar = bool(item.get("is_correct"))
             terjawab = bool(item.get("terjawab", True))
+            level_item = str(item.get("level", self.level)).lower()
+
             if benar:
                 warna_status = "green"
-                teks_status = "BENAR"
+                teks_status = "✓  BENAR"
             elif terjawab:
                 warna_status = "red"
-                teks_status = "SALAH"
+                teks_status = "✕  SALAH"
             else:
                 warna_status = "muted"
-                teks_status = "BELUM DIJAWAB"
+                teks_status = "•  TIDAK DIJAWAB"
 
             luar_k, kartu = self.rounded_panel(
                 self.review_list_frame, "panel", radius=22, tinggi=None,
                 border=warna_status if terjawab else "border", inset=18
             )
-            luar_k.pack(fill="x", pady=(0, 12))
+            luar_k.pack(fill="x", pady=(0, 14))
 
-            # Header kartu soal
+            # Baris Header Kartu: Nomor Soal, ID, Status Pill, dan Meta Waktu/Hint
             hdr = self.frame(kartu)
-            hdr.pack(fill="x", pady=(0, 8))
+            hdr.pack(fill="x", pady=(0, 10))
             nomor = int(item.get("nomor", 1))
+            kode_id = str(item.get("id", f"S{nomor}")).upper()
             self.label(hdr, f"SOAL {nomor:02d}", 9, "blue", "bold").pack(side="left")
-            self.label(hdr, f"  ·  {teks_status}", 9, warna_status, "bold").pack(side="left")
+            self.label(hdr, f"  ({kode_id})", 9, "muted", "bold").pack(side="left", padx=(0, 10))
+            self._buat_lencana_status(hdr, teks_status, warna_status).pack(side="left")
 
             info_kanan = []
             if item.get("waktu") is not None:
                 info_kanan.append(f"Waktu: {item['waktu']} dtk")
-            if item.get("hint_dipakai"):
-                info_kanan.append("Pakai petunjuk")
+            if terjawab:
+                info_kanan.append("Pakai petunjuk" if item.get("hint_dipakai") else "Mandiri tanpa petunjuk")
             if info_kanan:
                 self.label(hdr, "   ·   ".join(info_kanan), 8, "muted").pack(side="right")
 
-            # Pertanyaan & cuplikan kode
+            # Pertanyaan & Cuplikan Kode Soal
             teks_soal = str(item.get("question", ""))
             kepala, _pisah, sisa = teks_soal.partition("\n")
             lbl_tanya = self.label(
@@ -2602,9 +2634,9 @@ class ProgrammingChallengeApp:
             snippet = str(item.get("code_snippet", "") or "").strip("\n")
             if snippet.strip():
                 self.code_block(kartu, rapikan_kode_awal(snippet), "white", size=9).pack(
-                    fill="x", pady=(0, 8))
+                    fill="x", pady=(0, 10))
 
-            # Perbandingan Jawabanmu vs Kunci Jawaban
+            # Perbandingan Jawaban User vs Kunci Jawaban / Kode Solusi
             grid = self.frame(kartu)
             grid.pack(fill="x", pady=(2, 10))
             grid.grid_columnconfigure(0, weight=1, uniform="rev")
@@ -2612,7 +2644,8 @@ class ProgrammingChallengeApp:
 
             kol_user = self.frame(grid)
             kol_user.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
-            self.label(kol_user, "Jawabanmu", 9, warna_status, "bold").pack(anchor="w", pady=(0, 4))
+            judul_user = "Jawabanmu" if level_item == "noob" else "Kodemu"
+            self.label(kol_user, judul_user, 9, warna_status, "bold").pack(anchor="w", pady=(0, 4))
             jwb_user = str(item.get("user_answer", "")).strip() or "(Kosong)"
             self.code_block(
                 kol_user, jwb_user,
@@ -2621,26 +2654,47 @@ class ProgrammingChallengeApp:
 
             kol_kunci = self.frame(grid)
             kol_kunci.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
-            judul_kunci = (
-                "Kunci jawaban" if item.get("level") == "noob"
-                else ("Solusi / Target keluaran" if item.get("level") == "pro" else "Solusi / Pengujian fungsi")
-            )
+            judul_kunci = "Kunci jawaban" if level_item == "noob" else "Solusi referensi"
             self.label(kol_kunci, judul_kunci, 9, "green", "bold").pack(anchor="w", pady=(0, 4))
             kunci_teks = str(item.get("kunci_jawaban", "")).strip() or "-"
             self.code_block(kol_kunci, kunci_teks, "green", size=9).pack(fill="x")
 
-            # Kotak Penjelasan Edukatif
+            # Target Keluaran / Daftar Test Cases (khusus Pro & Hacker)
+            info_uji = str(item.get("info_pengujian", "")).strip()
+            if info_uji and level_item in ("pro", "hacker"):
+                judul_uji = "Target keluaran" if level_item == "pro" else "Pengujian fungsi (test cases)"
+                self.label(kartu, judul_uji, 8, "blue", "bold").pack(anchor="w", pady=(0, 4))
+                self.code_block(kartu, info_uji, "blue", size=9).pack(fill="x", pady=(0, 10))
+
+            # Kotak Pembahasan Utama (dari field explanation pada questions.json)
             luar_p, box_p = self.rounded_panel(
                 kartu, "panel2", radius=14, tinggi=None, border=c["border"], inset=12
             )
             luar_p.pack(fill="x")
-            self.label(box_p, "Pembahasan & Konsep Kunci", 9, "gold", "bold").pack(anchor="w", pady=(0, 4))
+
+            pembahasan_row = self.frame(box_p)
+            pembahasan_row.pack(fill="x")
+            tk.Frame(pembahasan_row, bg=c[warna_status], width=3).pack(
+                side="left", fill="y", padx=(0, 10), pady=2
+            )
+
+            teks_wrap = self.frame(pembahasan_row)
+            teks_wrap.pack(side="left", fill="x", expand=True)
+            self.label(teks_wrap, "Pembahasan Soal", 9, "gold", "bold").pack(anchor="w", pady=(0, 4))
             lbl_penjelasan = self.label(
-                box_p, str(item.get("penjelasan", "")), 10, "white",
-                justify="left", anchor="w", wraplength=740
+                teks_wrap, str(item.get("penjelasan", "")), 10, "white",
+                justify="left", anchor="w", wraplength=720
             )
             lbl_penjelasan.pack(fill="x")
-            self.bungkus_teks(box_p, lbl_penjelasan, margin=12)
+            self.bungkus_teks(teks_wrap, lbl_penjelasan, margin=12)
+
+        # Baris Navigasi Bawah Pembahasan
+        bawah_rev = self.frame(self.review_list_frame)
+        bawah_rev.pack(fill="x", pady=(6, 0))
+        self.button(
+            bawah_rev, "Kembali ke atas  ↑", self.gulir_ke_atas_laporan,
+            "secondary", height=34, size=9, padx=16
+        ).pack(side="right")
 
     def show_result_page(self, total_skor, nilai, hasil):
         halaman = self.mulai_halaman("result", nav_aktif="dashboard")
@@ -2789,7 +2843,6 @@ class ProgrammingChallengeApp:
             self.render_daftar_pembahasan()
 
         self.tampilkan_halaman_shell(halaman)
-
     # ------------------------------------------------------------ leaderboard
 
     def ganti_filter_peringkat(self, nama):

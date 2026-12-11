@@ -6,271 +6,323 @@
       "code_snippet": "print(2 + 3)",
       "options": ["A. 23", "B. 5", "C. 6", "D. 2"],
       "answer": "B",
-      "hint": "Keduanya bertipe integer sehingga dijumlahkan secara matematika, bukan digabung sebagai teks."
+      "hint": "Operator + menjumlahkan dua bilangan integer.",
+      "explanation": "Kedua angka (2 dan 3) bertipe bilangan bulat (int), bukan string. Oleh karena itu, operator + melakukan penjumlahan aritmatika 2 + 3 yang menghasilkan 5 (bukan penggabungan teks '23')."
     },
     {
       "id": "N2",
-      "question": "Tipe data dari nilai 10 dalam Python adalah?",
-      "options": ["A. String", "B. Float", "C. Integer", "D. Boolean"],
+      "question": "Apa nama tipe data dari variabel berikut?",
+      "code_snippet": "nilai = 10\nprint(type(nilai).__name__)",
+      "options": ["A. String", "B. Float", "C. int", "D. Boolean"],
       "answer": "C",
-      "hint": "Bilangan bulat tanpa tanda kutip dan tanpa angka desimal termasuk tipe data integer."
+      "hint": "Bilangan bulat tanpa tanda kutip termasuk tipe data integer (int).",
+      "explanation": "Nilai 10 ditulis tanpa tanda kutip dan tanpa angka desimal, sehingga Python menyimpannya sebagai tipe integer. Atribut .__name__ pada type(nilai) mengembalikan nama tipe datanya secara persis dalam huruf kecil, yaitu 'int'."
     },
     {
       "id": "N3",
-      "question": "Apa output dari kode berikut?",
-      "code_snippet": "print(10 // 3)",
-      "options": ["A. 3.33", "B. 1", "C. 3", "D. 4"],
+      "question": "Berapa nilai akhir variabel x setelah kode dijalankan?",
+      "code_snippet": "x = 5\nx += 2\nprint(x)",
+      "options": ["A. 5", "B. 2", "C. 7", "D. 10"],
       "answer": "C",
-      "hint": "Operator // adalah pembagian bulat (floor division) yang membuang angka di belakang koma."
+      "hint": "Operator += menambahkan nilai di sebelah kanan ke nilai variabel sebelumnya.",
+      "explanation": "Operator penugasan majemuk x += 2 merupakan bentuk singkat dari x = x + 2. Karena nilai awal x adalah 5, maka 5 + 2 menghasilkan nilai akhir 7."
     },
     {
       "id": "N4",
       "question": "Apa output dari kode berikut?",
-      "code_snippet": "print(17 % 5)",
-      "options": ["A. 2", "B. 3", "C. 3.4", "D. 5"],
-      "answer": "A",
-      "hint": "Operator % (modulo) menghasilkan sisa pembagian 17 dibagi 5."
-    },
-    {
-      "id": "N5",
-      "question": "Operator untuk membandingkan apakah dua nilai sama adalah?",
-      "options": ["A. =", "B. ==", "C. !=", "D. >"],
-      "answer": "B",
-      "hint": "Satu tanda sama dengan dipakai untuk mengisi variabel, sedangkan perbandingan memakai tanda ganda."
-    },
-    {
-      "id": "N6",
-      "question": "Apa output dari kode berikut?",
-      "code_snippet": "x = 5\nif x > 3:\n    print('Benar')",
-      "options": ["A. Salah", "B. Benar", "C. 5", "D. Error"],
-      "answer": "B",
-      "hint": "Periksa apakah nilai x (5) lebih besar dari 3."
-    },
-    {
-      "id": "N7",
-      "question": "Apa output dari kode berikut?",
-      "code_snippet": "print(len('Python'))",
-      "options": ["A. 5", "B. 7", "C. 6", "D. 8"],
-      "answer": "C",
-      "hint": "Fungsi len() menghitung jumlah seluruh karakter di dalam string 'Python'."
-    },
-    {
-      "id": "N8",
-      "question": "Apa output dari kode berikut?",
-      "code_snippet": "for i in range(3):\n    print(i)",
-      "options": ["A. 1 2 3", "B. 0 1 2", "C. 0 1 2 3", "D. 3 2 1"],
-      "answer": "B",
-      "hint": "Fungsi range(3) selalu dimulai dari angka 0 dan berhenti sebelum angka 3."
-    },
-    {
-      "id": "N9",
-      "question": "Apa output dari kode berikut?",
-      "code_snippet": "kata = 'Data'\nprint(kata[1])",
-      "options": ["A. D", "B. a", "C. t", "D. Error"],
-      "answer": "B",
-      "hint": "Indeks karakter pada string Python selalu dimulai dari urutan ke-0."
-    },
-    {
-      "id": "N10",
-      "question": "Apa hasil dari ekspresi berikut?",
       "code_snippet": "print(bool(0))",
       "options": ["A. True", "B. False", "C. 0", "D. Error"],
       "answer": "B",
-      "hint": "Dalam Python, angka 0 dianggap bernilai salah saat dikonversi menjadi boolean."
+      "hint": "Dalam Python, angka 0 dianggap False ketika dikonversi menjadi boolean.",
+      "explanation": "Pada konversi tipe boolean (bool()), Python menganggap nilai kosong atau nol (seperti 0, 0.0, '', dan []) sebagai False (falsy), sedangkan angka selain nol bernilai True."
+    },
+    {
+      "id": "N5",
+      "question": "Berapa kali huruf A muncul pada teks SAINS DATA?",
+      "code_snippet": "teks = \"SAINS DATA\"\nprint(teks.count(\"A\"))",
+      "options": ["A. 1", "B. 2", "C. 3", "D. 4"],
+      "answer": "C",
+      "hint": "Gunakan count('A') untuk menghitung jumlah huruf A pada teks.",
+      "explanation": "Metode .count('A') menghitung kemunculan karakter 'A' kapital secara persis (case-sensitive). Pada string 'SAINS DATA', huruf 'A' muncul 1 kali pada kata SAINS dan 2 kali pada kata DATA, sehingga totalnya 3."
+    },
+    {
+      "id": "N6",
+      "question": "Apa output dari perulangan berikut?",
+      "code_snippet": "for i in range(3):\n    print(i, end=\" \")",
+      "options": ["A. 1 2 3", "B. 0 1 2", "C. 0 1 2 3", "D. 3 2 1"],
+      "answer": "B",
+      "hint": "range(3) menghasilkan 0, 1, dan 2. Parameter end=' ' membuat hasil tampil pada satu baris.",
+      "explanation": "Fungsi range(3) secara default dimulai dari 0 dan berhenti sebelum 3, sehingga menghasilkan urutan 0, 1, 2. Argumen end=' ' mengganti karakter baris baru menjadi spasi sehingga seluruh angka dicetak mendatar: 0 1 2."
+    },
+    {
+      "id": "N7",
+      "question": "Karakter apa yang ditampilkan oleh kode berikut?",
+      "code_snippet": "kata = \"DATA\"\nprint(kata[1])",
+      "options": ["A. D", "B. A", "C. T", "D. Error"],
+      "answer": "B",
+      "hint": "Indeks string dimulai dari 0, sehingga indeks 1 menunjuk karakter kedua.",
+      "explanation": "Pengindeksan string di Python dimulai dari 0: kata[0] adalah 'D', kata[1] adalah 'A', kata[2] adalah 'T', dan kata[3] adalah 'A'. Jadi kata[1] mencetak karakter 'A'."
+    },
+    {
+      "id": "N8",
+      "question": "Apa hasil dari pengulangan string berikut?",
+      "code_snippet": "huruf = \"A\"\nprint(huruf * 4)",
+      "options": ["A. A4", "B. AAA", "C. AAAA", "D. Error"],
+      "answer": "C",
+      "hint": "Operator * pada string mengulang teks sebanyak bilangan di sebelah kanannya.",
+      "explanation": "Jika operator * digunakan antara string dan integer n, Python akan menduplikasi string tersebut sebanyak n kali. Karena huruf = 'A', maka 'A' * 4 menghasilkan 'AAAA'."
+    },
+    {
+      "id": "N9",
+      "question": "Angka berapakah yang ditampilkan dari list berikut?",
+      "code_snippet": "nilai = [70, 85, 90]\nprint(nilai[2])",
+      "options": ["A. 70", "B. 85", "C. 90", "D. 2"],
+      "answer": "C",
+      "hint": "Indeks list dimulai dari 0. Indeks 2 adalah elemen ketiga.",
+      "explanation": "List nilai memiliki tiga elemen dengan indeks: nilai[0] = 70, nilai[1] = 85, dan nilai[2] = 90. Mengakses nilai[2] mengambil elemen ketiga yaitu 90."
+    },
+    {
+      "id": "N10",
+      "question": "Apa output dari kode percabangan berikut?",
+      "code_snippet": "nilai = 80\nif nilai >= 75:\n    print(\"Lulus\")\nelse:\n    print(\"Tidak Lulus\")",
+      "options": ["A. Lulus", "B. Tidak Lulus", "C. 80", "D. Error"],
+      "answer": "A",
+      "hint": "Periksa apakah 80 lebih besar atau sama dengan 75.",
+      "explanation": "Kondisi if nilai >= 75 dievaluasi menjadi 80 >= 75 yang bernilai True. Karena kondisi terpenuhi, blok di dalam if dijalankan dan mencetak 'Lulus', sedangkan blok else dilewati."
     }
   ],
   "pro": [
     {
       "id": "P1",
-      "question": "Perbaiki indentasi berikut agar program mencetak angka genap dari 0 sampai 4.",
-      "starter_code": "for i in range(5):\nif i % 2 == 0:\n    print(i)",
-      "expected_output": "0\n2\n4",
-      "hint": "Baris setelah tanda titik dua (:) wajib menjorok ke dalam menggunakan 4 spasi."
+      "question": "Perbaiki sintaks percabangan berikut agar program menampilkan Lulus jika nilai minimal 75.",
+      "starter_code": "nilai = 80\nif nilai >= 75\n    print(\"Lulus\")\nelse:\n    print(\"Tidak Lulus\")",
+      "solution": "nilai = 80\nif nilai >= 75:\n    print(\"Lulus\")\nelse:\n    print(\"Tidak Lulus\")",
+      "expected_output": "Lulus",
+      "hint": "Pernyataan if harus diakhiri tanda titik dua (:).",
+      "explanation": "Pada Python, setiap header blok kontrol seperti if, elif, else, for, while, dan def wajib diakhiri tanda titik dua (:). Tanpa tanda titik dua setelah 'if nilai >= 75', interpreter akan memunculkan SyntaxError."
     },
     {
       "id": "P2",
-      "question": "Perbaiki sintaks perulangan berikut agar mencetak angka 1 sampai 3.",
-      "starter_code": "for i in range(1, 4)\n    print(i)",
+      "question": "Perbaiki indentasi agar program menampilkan angka 1 sampai 3.",
+      "starter_code": "for i in range(1, 4):\nprint(i)",
+      "solution": "for i in range(1, 4):\n    print(i)",
       "expected_output": "1\n2\n3",
-      "hint": "Perhatikan tanda baca wajib di bagian paling ujung pernyataan for."
+      "hint": "Baris di dalam blok for harus menjorok ke dalam, biasanya empat spasi.",
+      "explanation": "Python menggunakan indentasi (spasi menjorok ke dalam) untuk menandai isi blok perulangan. Baris print(i) harus diberi 4 spasi agar berada di dalam tubuh loop for dan dieksekusi untuk setiap nilai i (1, 2, dan 3)."
     },
     {
       "id": "P3",
-      "question": "Perbaiki tipe data pada kode berikut agar menghasilkan penjumlahan angka 30 (bukan TypeError).",
-      "starter_code": "a = '10'\nb = 20\nhasil = a + b\nprint(hasil)",
-      "expected_output": "30",
-      "hint": "Variabel a masih berupa string karena memakai tanda kutip; ubah menjadi integer."
+      "question": "Perbaiki batas range agar program menampilkan angka 1 sampai 5.",
+      "starter_code": "for i in range(1, 5):\n    print(i)",
+      "solution": "for i in range(1, 6):\n    print(i)",
+      "expected_output": "1\n2\n3\n4\n5",
+      "hint": "Batas akhir range() tidak ikut dicetak. Ubah angka akhir menjadi 6 agar angka 5 ikut muncul.",
+      "explanation": "Fungsi range(start, stop) bersifat eksklusif pada parameter stop (berhenti di stop - 1). Agar angka 5 ikut tercetak, batas akhir harus dinaikkan satu tingkat menjadi range(1, 6)."
     },
     {
       "id": "P4",
-      "question": "Perbaiki operator perbandingan agar mencetak 'Lulus' jika nilai minimal 75.",
-      "starter_code": "nilai = 80\nif nilai < 75:\n    print('Lulus')\nelse:\n    print('Tidak Lulus')",
+      "question": "Perbaiki operator perbandingan agar nilai 75 dinyatakan Lulus.",
+      "starter_code": "nilai = 75\nif nilai > 75:\n    print(\"Lulus\")\nelse:\n    print(\"Tidak Lulus\")",
+      "solution": "nilai = 75\nif nilai >= 75:\n    print(\"Lulus\")\nelse:\n    print(\"Tidak Lulus\")",
       "expected_output": "Lulus",
-      "hint": "Tanda < berarti kurang dari; ganti menjadi lebih besar atau sama dengan (>=)."
+      "hint": "Nilai minimal 75 berarti 75 juga harus lolos. Gunakan operator >=.",
+      "explanation": "Operator > (lebih besar dari) bernilai False saat nilai = 75 karena 75 tidak lebih besar dari 75. Untuk menyertakan batas minimal 75, gunakan operator >= (lebih besar atau sama dengan)."
     },
     {
       "id": "P5",
-      "question": "Kode berikut sudah mendefinisikan fungsi salam(), tetapi belum menampilkan output apa pun. Perbaiki agar mencetak 'Halo Python'.",
-      "starter_code": "def salam():\n    print('Halo Python')\n",
-      "expected_output": "Halo Python",
-      "hint": "Sebuah fungsi tidak akan berjalan sebelum namanya dipanggil di luar blok def."
+      "question": "Perbaiki logika penjumlahan agar program menampilkan total seluruh angka dalam list.",
+      "starter_code": "angka = [2, 4, 6, 8]\ntotal = 0\nfor n in angka:\n    total = n\nprint(total)",
+      "solution": "angka = [2, 4, 6, 8]\ntotal = 0\nfor n in angka:\n    total += n\nprint(total)",
+      "expected_output": "20",
+      "hint": "Gunakan += agar setiap angka ditambahkan ke total sebelumnya, bukan menggantikannya.",
+      "explanation": "Pernyataan total = n menimpa nilai total di setiap iterasi sehingga hasil akhirnya hanya elemen terakhir (8). Dengan menggunakan total += n, setiap elemen ditambahkan ke akumulasi total (0 + 2 + 4 + 6 + 8 = 20)."
     },
     {
       "id": "P6",
-      "question": "Perbaiki logika penjumlahan agar mencetak total seluruh isi list (20), bukan hanya angka terakhir.",
-      "starter_code": "angka = [2, 4, 6, 8]\ntotal = 0\nfor n in angka:\n    total = n\nprint(total)",
-      "expected_output": "20",
-      "hint": "Gunakan operator += agar nilai n ditambahkan ke total, bukan menimpanya."
+      "question": "Perbaiki langkah perulangan while agar program menampilkan angka 1 sampai 5 secara berurutan.",
+      "starter_code": "i = 1\nwhile i <= 5:\n    print(i)\n    i += 2",
+      "solution": "i = 1\nwhile i <= 5:\n    print(i)\n    i += 1",
+      "expected_output": "1\n2\n3\n4\n5",
+      "hint": "Nilai i bertambah dua sehingga angka 2 dan 4 terlewat. Ubah kenaikannya menjadi i += 1.",
+      "explanation": "Dengan i += 2, variabel i melompat dari 1 ke 3 lalu ke 5 sehingga hanya bilangan ganjil yang tercetak. Mengubahnya menjadi i += 1 membuat i naik satu per satu dari 1 hingga 5."
     },
     {
       "id": "P7",
-      "question": "Perbaiki perulangan while berikut agar tidak terjebak infinite loop dan mencetak angka 1 sampai 5.",
-      "starter_code": "i = 1\nwhile i <= 5:\n    print(i)\n",
-      "expected_output": "1\n2\n3\n4\n5",
-      "hint": "Tambahkan baris i += 1 di dalam blok while agar nilai i terus bertambah."
+      "question": "Perbaiki fungsi bawaan agar program menampilkan nilai terbesar dari list.",
+      "starter_code": "data = [12, 5, 30, 8]\nprint(min(data))",
+      "solution": "data = [12, 5, 30, 8]\nprint(max(data))",
+      "expected_output": "30",
+      "hint": "min() mencari nilai terkecil. Gunakan fungsi untuk mencari nilai maksimum.",
+      "explanation": "Fungsi bawaan min(data) mengembalikan elemen terkecil (5), sedangkan untuk mendapatkan nilai terbesar dari sebuah list digunakan fungsi max(data) yang mengembalikan 30."
     },
     {
       "id": "P8",
-      "question": "Perbaiki fungsi bawaan berikut agar mengambil angka terbesar dari list (30).",
-      "starter_code": "angka = [12, 5, 30, 8]\nprint(min(angka))",
-      "expected_output": "30",
-      "hint": "Fungsi min() mengambil nilai terkecil; gunakan max() untuk nilai terbesar."
+      "question": "Perbaiki sintaks fungsi agar program menampilkan sapaan kepada pengguna.",
+      "starter_code": "def sapa(nama)\n    print(\"Halo\", nama)\n\nsapa(\"Budi\")",
+      "solution": "def sapa(nama):\n    print(\"Halo\", nama)\n\nsapa(\"Budi\")",
+      "expected_output": "Halo Budi",
+      "hint": "Definisi fungsi harus diakhiri tanda titik dua (:).",
+      "explanation": "Sama seperti blok percabangan dan perulangan, pendefinisian fungsi dengan kata kunci def harus ditutup dengan tanda titik dua (:) setelah daftar parameter: def sapa(nama):."
     },
     {
       "id": "P9",
-      "question": "Perbaiki batas range() agar mencetak pola segitiga bintang sebanyak 3 baris.",
-      "starter_code": "for i in range(1, 3):\n    print('*' * i)",
-      "expected_output": "*\n**\n***",
-      "hint": "Batas akhir pada range(1, akhir) tidak ikut dicetak; naikkan angka 3 menjadi 4."
+      "question": "Perbaiki logika agar program menghitung semua huruf A pada teks SAINS DATA tanpa membedakan huruf besar dan kecil.",
+      "starter_code": "teks = \"SAINS DATA\"\njumlah = teks.count(\"a\")\nprint(jumlah)",
+      "solution": "teks = \"SAINS DATA\"\njumlah = teks.lower().count(\"a\")\nprint(jumlah)",
+      "expected_output": "3",
+      "hint": "String SAINS DATA memakai huruf kapital. Ubah teks menjadi huruf kecil dengan lower() sebelum menghitung huruf a.",
+      "explanation": "Metode .count() membedakan huruf besar dan kecil (case-sensitive), sehingga 'SAINS DATA'.count('a') menghasilkan 0. Dengan mengubah string menjadi huruf kecil lewat teks.lower() terlebih dahulu, ketiga huruf 'A' akan terhitung sebagai 'a'."
     },
     {
       "id": "P10",
-      "question": "Perbaiki kesalahan penulisan nama variabel berikut agar mencetak 40000.",
-      "starter_code": "harga_awal = 50000\ndiskon = 10000\nharga_akhir = harga_awa - diskon\nprint(harga_akhir)",
-      "expected_output": "40000",
-      "hint": "Periksa ejaan variabel harga_awal pada baris perhitungan harga_akhir."
+      "question": "Perbaiki kondisi agar program menjumlahkan hanya bilangan genap dari dalam list.",
+      "starter_code": "angka = [1, 2, 3, 4, 5, 6]\ntotal = 0\nfor n in angka:\n    if n % 2 != 0:\n        total += n\nprint(total)",
+      "solution": "angka = [1, 2, 3, 4, 5, 6]\ntotal = 0\nfor n in angka:\n    if n % 2 == 0:\n        total += n\nprint(total)",
+      "expected_output": "12",
+      "hint": "Kondisi saat ini memilih bilangan ganjil. Ubah operator perbandingan sisa bagi menjadi == 0 untuk memilih bilangan genap.",
+      "explanation": "Bilangan genap adalah bilangan yang habis dibagi 2 (sisa baginya 0). Kondisi n % 2 != 0 justru menjumlahkan bilangan ganjil (1 + 3 + 5 = 9). Mengubahnya menjadi n % 2 == 0 akan menjumlahkan bilangan genap (2 + 4 + 6 = 12)."
     }
   ],
   "hacker": [
     {
       "id": "H1",
-      "question": "Buat fungsi hitung_rata_rata(data) yang mengembalikan nilai rata-rata dari list angka.",
-      "starter_code": "def hitung_rata_rata(data):\n    pass",
-      "function_name": "hitung_rata_rata",
+      "question": "Buat fungsi hitung_huruf(teks, huruf) untuk menghitung berapa kali karakter tertentu muncul pada teks tanpa membedakan huruf besar dan kecil.",
+      "starter_code": "def hitung_huruf(teks, huruf):\n    pass",
+      "solution": "def hitung_huruf(teks, huruf):\n    return teks.lower().count(huruf.lower())",
+      "function_name": "hitung_huruf",
       "test_cases": [
-        {"inputs": [[10, 20, 30]], "expected": 20.0},
-        {"inputs": [[5, 15]], "expected": 10.0},
-        {"inputs": [[7]], "expected": 7.0}
+        {"inputs": ["SAINS DATA", "a"], "expected": 3},
+        {"inputs": ["Python", "p"], "expected": 1},
+        {"inputs": ["Data Science", "z"], "expected": 0}
       ],
-      "hint": "Bagi total seluruh elemen dengan jumlah elemen menggunakan sum(data) / len(data)."
+      "hint": "Gunakan lower() agar huruf besar dan kecil dianggap sama, lalu gunakan count().",
+      "explanation": "Agar pencarian tidak terpengaruh huruf kapital (case-insensitive), normalkan kedua parameter ke huruf kecil menggunakan .lower(). Setelah itu, panggil teks.lower().count(huruf.lower()) dan kembalikan hasilnya dengan return."
     },
     {
       "id": "H2",
-      "question": "Buat fungsi kuadrat(n) yang mengembalikan hasil pangkat dua dari angka n.",
-      "starter_code": "def kuadrat(n):\n    pass",
-      "function_name": "kuadrat",
-      "test_cases": [
-        {"inputs": [4], "expected": 16},
-        {"inputs": [-3], "expected": 9},
-        {"inputs": [0], "expected": 0}
-      ],
-      "hint": "Gunakan operator pangkat ** 2 atau perkalian n * n lalu kembalikan dengan return."
-    },
-    {
-      "id": "H3",
-      "question": "Buat fungsi ganjil(n) yang mengembalikan True jika n bilangan ganjil dan False jika genap.",
-      "starter_code": "def ganjil(n):\n    pass",
-      "function_name": "ganjil",
-      "test_cases": [
-        {"inputs": [3], "expected": true},
-        {"inputs": [8], "expected": false},
-        {"inputs": [0], "expected": false}
-      ],
-      "hint": "Bilangan ganjil memiliki sisa bagi tidak sama dengan 0 saat dimodulo 2 (n % 2 != 0)."
-    },
-    {
-      "id": "H4",
-      "question": "Buat fungsi terbesar(a, b, c) yang mengembalikan angka paling besar dari tiga parameter.",
-      "starter_code": "def terbesar(a, b, c):\n    pass",
-      "function_name": "terbesar",
-      "test_cases": [
-        {"inputs": [2, 9, 5], "expected": 9},
-        {"inputs": [10, 4, 7], "expected": 10},
-        {"inputs": [-5, -2, -9], "expected": -2}
-      ],
-      "hint": "Bandingkan ketiganya dengan if-elif-else atau gunakan fungsi max(a, b, c)."
-    },
-    {
-      "id": "H5",
-      "question": "Buat fungsi hitung_list(data) yang mengembalikan jumlah total seluruh angka di dalam list.",
-      "starter_code": "def hitung_list(data):\n    pass",
-      "function_name": "hitung_list",
-      "test_cases": [
-        {"inputs": [[1, 2, 3]], "expected": 6},
-        {"inputs": [[5, 5, 5]], "expected": 15},
-        {"inputs": [[]], "expected": 0}
-      ],
-      "hint": "Jumlahkan setiap elemen menggunakan perulangan for atau kembalikan sum(data)."
-    },
-    {
-      "id": "H6",
-      "question": "Buat fungsi faktorial(n) yang mengembalikan hasil n! (faktorial dari bilangan bulat non-negatif n).",
-      "starter_code": "def faktorial(n):\n    pass",
-      "function_name": "faktorial",
-      "test_cases": [
-        {"inputs": [5], "expected": 120},
-        {"inputs": [3], "expected": 6},
-        {"inputs": [0], "expected": 1}
-      ],
-      "hint": "Mulai variabel hasil = 1 lalu kalikan dengan setiap angka dari 1 sampai n (0! bernilai 1)."
-    },
-    {
-      "id": "H7",
-      "question": "Buat fungsi balik_teks(teks) yang mengembalikan string dalam urutan terbalik.",
-      "starter_code": "def balik_teks(teks):\n    pass",
-      "function_name": "balik_teks",
-      "test_cases": [
-        {"inputs": ["python"], "expected": "nohtyp"},
-        {"inputs": ["halo"], "expected": "olah"},
-        {"inputs": ["a"], "expected": "a"}
-      ],
-      "hint": "Gunakan teknik slicing teks[::-1] untuk membalik urutan karakter."
-    },
-    {
-      "id": "H8",
-      "question": "Buat fungsi hitung_vokal(teks) yang menghitung jumlah huruf vokal (a, i, u, e, o) tanpa membedakan huruf besar/kecil.",
+      "question": "Buat fungsi hitung_vokal(teks) untuk menghitung jumlah huruf vokal a, i, u, e, o pada sebuah teks.",
       "starter_code": "def hitung_vokal(teks):\n    pass",
+      "solution": "def hitung_vokal(teks):\n    total = 0\n    for karakter in teks.lower():\n        if karakter in \"aiueo\":\n            total += 1\n    return total",
       "function_name": "hitung_vokal",
       "test_cases": [
-        {"inputs": ["PROGRAMMING"], "expected": 3},
+        {"inputs": ["SAINS DATA"], "expected": 4},
         {"inputs": ["Python"], "expected": 1},
         {"inputs": ["bcdfg"], "expected": 0}
       ],
-      "hint": "Ubah teks menjadi huruf kecil dulu dengan teks.lower() lalu periksa tiap huruf di dalam 'aiueo'."
+      "hint": "Ubah teks menjadi huruf kecil, lalu hitung karakter yang termasuk dalam aiueo.",
+      "explanation": "Ubah seluruh karakter pada teks menjadi huruf kecil dengan teks.lower(), lalu lakukan iterasi tiap karakter. Jika karakter berada di dalam string 'aiueo', tambahkan variabel penghitung sebesar 1, lalu kembalikan totalnya."
     },
     {
-      "id": "H9",
-      "question": "Buat fungsi palindrome(teks) yang mengembalikan True jika teks sama saat dibaca dari depan maupun belakang (abaikan huruf besar/kecil).",
-      "starter_code": "def palindrome(teks):\n    pass",
-      "function_name": "palindrome",
+      "id": "H3",
+      "question": "Buat fungsi rata_rata(data) untuk mengembalikan nilai rata-rata dari seluruh angka dalam list.",
+      "starter_code": "def rata_rata(data):\n    pass",
+      "solution": "def rata_rata(data):\n    return sum(data) / len(data)",
+      "function_name": "rata_rata",
       "test_cases": [
-        {"inputs": ["Katak"], "expected": true},
-        {"inputs": ["python"], "expected": false},
-        {"inputs": ["malam"], "expected": true}
+        {"inputs": [[10, 20, 30]], "expected": 20.0},
+        {"inputs": [[5, 15]], "expected": 10.0},
+        {"inputs": [[8]], "expected": 8.0}
       ],
-      "hint": "Samakan huruf ke kecil dengan teks.lower() lalu bandingkan dengan versi terbaliknya [::-1]."
+      "hint": "Jumlahkan seluruh elemen dengan sum(), lalu bagi dengan banyaknya elemen menggunakan len().",
+      "explanation": "Rata-rata aritmatika dihitung dari jumlah seluruh nilai dibagi banyaknya data. Python menyediakan sum(data) untuk menjumlahkan elemen list dan len(data) untuk menghitung jumlah elemennya; operator / otomatis mengembalikan bilangan float."
     },
     {
-      "id": "H10",
-      "question": "Buat fungsi jumlah_genap(data) yang mengembalikan hasil penjumlahan khusus angka genap di dalam list.",
+      "id": "H4",
+      "question": "Buat fungsi jumlah_genap(data) untuk mengembalikan jumlah total bilangan genap dalam list.",
       "starter_code": "def jumlah_genap(data):\n    pass",
+      "solution": "def jumlah_genap(data):\n    total = 0\n    for angka in data:\n        if angka % 2 == 0:\n            total += angka\n    return total",
       "function_name": "jumlah_genap",
       "test_cases": [
         {"inputs": [[1, 2, 3, 4, 5, 6]], "expected": 12},
         {"inputs": [[2, 8, 10]], "expected": 20},
         {"inputs": [[1, 3, 5]], "expected": 0}
       ],
-      "hint": "Lakukan iterasi pada list data dan tambahkan elemen ke total hanya jika angka % 2 == 0."
+      "hint": "Periksa setiap angka dengan modulo 2. Tambahkan hanya angka yang sisanya 0.",
+      "explanation": "Siapkan akumulator total = 0, lalu periksa setiap elemen list dengan operator modulo (angka % 2 == 0). Hanya elemen yang habis dibagi 2 yang ditambahkan ke total, sehingga jika tidak ada bilangan genap fungsi tetap mengembalikan 0."
+    },
+    {
+      "id": "H5",
+      "question": "Buat fungsi nilai_tertinggi(data) untuk mengembalikan nilai paling tinggi dari sebuah list.",
+      "starter_code": "def nilai_tertinggi(data):\n    pass",
+      "solution": "def nilai_tertinggi(data):\n    terbesar = data[0]\n    for angka in data:\n        if angka > terbesar:\n            terbesar = angka\n    return terbesar",
+      "function_name": "nilai_tertinggi",
+      "test_cases": [
+        {"inputs": [[70, 85, 90, 65]], "expected": 90},
+        {"inputs": [[10, 4, 7]], "expected": 10},
+        {"inputs": [[-5, -2, -9]], "expected": -2}
+      ],
+      "hint": "Kamu dapat menggunakan max(data) atau membandingkan setiap elemen dengan nilai terbesar sementara.",
+      "explanation": "Inisialisasi nilai terbesar sementara dengan elemen pertama (data[0])—bukan angka 0, agar tetap akurat saat seluruh elemen list bernilai negatif seperti [-5, -2, -9]. Bandingkan tiap elemen dan perbarui jika ditemukan nilai yang lebih besar (atau gunakan max(data))."
+    },
+    {
+      "id": "H6",
+      "question": "Buat fungsi faktorial(n) untuk mengembalikan hasil perkalian semua bilangan bulat dari 1 sampai n. Faktorial 0 adalah 1.",
+      "starter_code": "def faktorial(n):\n    pass",
+      "solution": "def faktorial(n):\n    hasil = 1\n    for i in range(1, n + 1):\n        hasil *= i\n    return hasil",
+      "function_name": "faktorial",
+      "test_cases": [
+        {"inputs": [5], "expected": 120},
+        {"inputs": [3], "expected": 6},
+        {"inputs": [0], "expected": 1}
+      ],
+      "hint": "Mulai hasil dari 1, lalu gunakan perulangan untuk mengalikan angka dari 1 sampai n.",
+      "explanation": "Mulai variabel hasil = 1 karena 1 adalah identitas perkalian. Perulangan for i in range(1, n + 1) mengalikan hasil dengan setiap bilangan dari 1 hingga n. Saat n = 0, range(1, 1) kosong sehingga loop tidak berjalan dan fungsi langsung mengembalikan 1."
+    },
+    {
+      "id": "H7",
+      "question": "Buat fungsi balik_teks(teks) untuk mengembalikan teks dengan urutan karakter terbalik.",
+      "starter_code": "def balik_teks(teks):\n    pass",
+      "solution": "def balik_teks(teks):\n    return teks[::-1]",
+      "function_name": "balik_teks",
+      "test_cases": [
+        {"inputs": ["python"], "expected": "nohtyp"},
+        {"inputs": ["SAINS"], "expected": "SNIAS"},
+        {"inputs": ["a"], "expected": "a"}
+      ],
+      "hint": "Gunakan teknik slicing teks[::-1] untuk membalik urutan karakter.",
+      "explanation": "Notasi slicing [start:stop:step] dengan langkah negatif -1 (teks[::-1]) membaca string dari karakter paling belakang menuju depan sehingga menghasilkan urutan karakter yang terbalik secara ringkas."
+    },
+    {
+      "id": "H8",
+      "question": "Buat fungsi fibonacci(n) untuk mengembalikan bilangan Fibonacci pada indeks ke-n (berbasis 0), dengan fibonacci(0) = 0 dan fibonacci(1) = 1.",
+      "starter_code": "def fibonacci(n):\n    pass",
+      "solution": "def fibonacci(n):\n    if n == 0:\n        return 0\n    a, b = 0, 1\n    for _ in range(n - 1):\n        a, b = b, a + b\n    return b",
+      "function_name": "fibonacci",
+      "test_cases": [
+        {"inputs": [0], "expected": 0},
+        {"inputs": [1], "expected": 1},
+        {"inputs": [6], "expected": 8}
+      ],
+      "hint": "Mulai dengan dua nilai awal a = 0 dan b = 1. Setiap langkah berikutnya menggeser nilai menjadi a, b = b, a + b.",
+      "explanation": "Barisan Fibonacci berbasis 0 dimulai dari 0, 1, 1, 2, 3, 5, 8. Jika n == 0 langsung kembalikan 0. Untuk n >= 1, simpan dua suku terakhir (a = 0, b = 1) lalu perbarui secara iteratif sebanyak n - 1 kali dengan a, b = b, a + b hingga diperoleh suku ke-n pada b."
+    },
+    {
+      "id": "H9",
+      "question": "Buat fungsi palindrome(teks) untuk mengembalikan True jika teks sama ketika dibaca dari depan dan belakang, tanpa membedakan huruf besar dan kecil.",
+      "starter_code": "def palindrome(teks):\n    pass",
+      "solution": "def palindrome(teks):\n    bersih = teks.lower()\n    return bersih == bersih[::-1]",
+      "function_name": "palindrome",
+      "test_cases": [
+        {"inputs": ["Katak"], "expected": true},
+        {"inputs": ["python"], "expected": false},
+        {"inputs": ["Malam"], "expected": true}
+      ],
+      "hint": "Ubah teks menjadi huruf kecil, kemudian bandingkan dengan teks yang dibalik.",
+      "explanation": "Normalisasi teks ke huruf kecil dengan bersih = teks.lower() agar huruf kapital seperti 'K' dan 'k' dianggap sama. Bandingkan bersih == bersih[::-1]; ekspresi perbandingan ini langsung menghasilkan nilai boolean True atau False."
+    },
+    {
+      "id": "H10",
+      "question": "Buat fungsi hitung_kata(teks) untuk menghitung jumlah kata dalam sebuah kalimat. Kata dipisahkan oleh spasi.",
+      "starter_code": "def hitung_kata(teks):\n    pass",
+      "solution": "def hitung_kata(teks):\n    return len(teks.split())",
+      "function_name": "hitung_kata",
+      "test_cases": [
+        {"inputs": ["Saya belajar Python"], "expected": 3},
+        {"inputs": ["SAINS DATA"], "expected": 2},
+        {"inputs": ["Satu"], "expected": 1}
+      ],
+      "hint": "Gunakan split() untuk memisahkan kalimat menjadi list kata, lalu hitung elemennya dengan len().",
+      "explanation": "Metode teks.split() tanpa argumen memecah string berdasarkan spasi dan mengabaikan spasi berlebih di awal/akhir, lalu mengembalikannya dalam bentuk list kata. Fungsi len() kemudian menghitung banyaknya elemen kata dalam list tersebut."
     }
   ]
 }
