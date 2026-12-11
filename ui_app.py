@@ -5,7 +5,7 @@ from quiz_engine import QuizEngine
 
 
 HINT_LIMIT = 3
-FILTER_PERINGKAT = (("SEMUA", None), ("NOOB", "noob"), ("PRO", "pro"), ("HACKER", "hacker"))
+FILTER_PERINGKAT = (("NOOB", "noob"), ("PRO", "pro"), ("HACKER", "hacker"))
 KATA_KUNCI_PYTHON = {
     "def", "return", "if", "elif", "else", "for", "while", "in",
     "print", "and", "or", "not", "break", "continue", "pass", "range", "len", "import"
@@ -227,6 +227,7 @@ class CosmicButton(tk.Canvas):
         self._focused = False
 
         self._hitung_lebar()
+        self._render()
 
         self.bind("<Configure>", lambda _e: self._render())
         self.bind("<Enter>", self._enter)
@@ -301,6 +302,8 @@ class CosmicButton(tk.Canvas):
         h = self.winfo_height()
         if h <= 1:
             h = int(float(self.cget("height")))
+        if w <= 2 or h <= 2:
+            return
         p = self._pad
         s = self._style
         aktif = self._enabled
@@ -518,7 +521,8 @@ class ProgrammingChallengeApp:
         self.waktu_jawab = []
         self.soal_salah = []
         self.result_reason = "menang"
-        self.filter_peringkat = "SEMUA"
+        self.filter_peringkat = "NOOB"
+        self.filter_pembahasan = "SEMUA"
 
         self.question_start_time = 0.0
         self.timer_job = None
@@ -537,8 +541,29 @@ class ProgrammingChallengeApp:
         self.console_state = None
         self.active_hint_text = None
         self.hint_visible = False
+
+        # Referensi shell permanen agar perpindahan tab tidak berkedip
+        self.app_shell = None
+        self.sidebar_frame = None
+        self.sidebar_pilot_label = None
+        self.nav_buttons = {}
+        self.page_host = None
+        self.active_page = None
+
         self.hero_canvas = None
         self.dashboard_canvas = None
+        self.planet_widgets = {}
+        self.mission_info_labels = {}
+        self.lb_filter_buttons = {}
+        self.lb_count_label = None
+        self.lb_tabel = None
+        self.lb_scroll_canvas = None
+        self.review_filter_buttons = {}
+        self.review_list_frame = None
+        self.review_items = []
+        self.review_anchor = None
+        self.result_scroll_canvas = None
+
         self.scroll_canvases = []
         self.selected_answer = tk.StringVar(value="")
 
@@ -570,6 +595,17 @@ class ProgrammingChallengeApp:
         self.cursor_label = None
         self.header_frame = None
         self.dashboard_canvas = None
+        self.planet_widgets = {}
+        self.mission_info_labels = {}
+        self.lb_filter_buttons = {}
+        self.lb_count_label = None
+        self.lb_tabel = None
+        self.lb_scroll_canvas = None
+        self.review_filter_buttons = {}
+        self.review_list_frame = None
+        self.review_items = []
+        self.review_anchor = None
+        self.result_scroll_canvas = None
         self.scroll_canvases = []
         self.line_count = 0
 
@@ -675,22 +711,76 @@ class ProgrammingChallengeApp:
         self.scroll_canvases = []
         self.root.unbind_all("<MouseWheel>")
 
+    def hancurkan_shell(self):
+        if self.hidup(self.app_shell):
+            self.app_shell.destroy()
+        self.app_shell = None
+        self.sidebar_frame = None
+        self.sidebar_pilot_label = None
+        self.nav_buttons = {}
+        self.page_host = None
+        self.active_page = None
+
     def clear_screen(self):
         self.hentikan_efek()
         self.lepas_roda_mouse()
+        self.hancurkan_shell()
         for widget in self.root.winfo_children():
             if isinstance(widget, tk.Toplevel):
                 continue
             widget.destroy()
 
-    def mulai_halaman(self, nama):
+    def pastikan_shell(self, aktif):
+        if not self.hidup(self.app_shell):
+            for widget in self.root.winfo_children():
+                if isinstance(widget, tk.Toplevel):
+                    continue
+                widget.destroy()
+            c = self.c
+            self.app_shell = self.frame(self.root, "background")
+            self.app_shell.pack(fill="both", expand=True)
+            self.buat_sidebar(self.app_shell, aktif)
+            self.page_host = self.frame(self.app_shell, "background")
+            self.page_host.pack(side="left", fill="both", expand=True)
+        else:
+            self.perbarui_sidebar(aktif)
+
+    def perbarui_sidebar(self, aktif):
+        c = self.c
+        if self.hidup(self.sidebar_pilot_label):
+            self.sidebar_pilot_label.configure(text=self.username or "Tamu")
+        for key, tombol in self.nav_buttons.items():
+            if self.hidup(tombol):
+                gaya = button_style(c, "navon" if key == aktif else "nav", tombol.cget("bg"))
+                tombol.set_style(gaya)
+
+    def mulai_halaman(self, nama, nav_aktif=None):
         self.page_name = nama
         self.game_active = False
         self.submitting = False
         self.stop_timer()
         self.stop_transition()
-        self.clear_screen()
+        self.hentikan_efek()
+        self.lepas_roda_mouse()
         self.reset_referensi()
+
+        if nama == "quiz":
+            self.clear_screen()
+            return None
+
+        self.pastikan_shell(nav_aktif or nama)
+        return self.frame(self.page_host, "background")
+
+    def tampilkan_halaman_shell(self, new_page):
+        if not self.hidup(new_page):
+            return
+        old_page = self.active_page
+        new_page.place(relx=0, rely=0, relwidth=1, relheight=1)
+        new_page.tkraise()
+        self.root.update_idletasks()
+        if self.hidup(old_page) and old_page is not new_page:
+            old_page.destroy()
+        self.active_page = new_page
 
     def hidup(self, widget):
         return widget is not None and widget.winfo_exists()
@@ -747,6 +837,7 @@ class ProgrammingChallengeApp:
         self.colors.clear()
         self.colors.update(LIGHT if self.theme == "light" else DARK)
         self.root.configure(bg=self.c["background"])
+        self.hancurkan_shell()
         nama = self.page_name
         if nama == "quiz":
             self.show_quiz_page()
@@ -819,18 +910,52 @@ class ProgrammingChallengeApp:
         kanvas.pack(fill="both", expand=True)
         isi = tk.Frame(kanvas, bg=isi_warna)
         jendela = kanvas.create_window(0, 0, window=isi, anchor="nw")
+        pad = inset if inset is not None else max(10, radius // 2 + 2)
+        state = {"isi": isi_warna, "garis": garis}
+
+        def gambar_panel(w, h):
+            if w <= 2 or h <= 2 or not kanvas.winfo_exists():
+                return
+            kanvas.delete("bentuk")
+            rounded_shape(kanvas, 1, 1, w - 2, h - 2, radius,
+                          fill=state["isi"], outline=state["garis"], width=1, tags="bentuk")
+            kanvas.tag_lower("bentuk")
+            kanvas.coords(jendela, pad, pad)
+            kanvas.itemconfigure(jendela, width=max(1, w - pad * 2))
+            if tinggi is not None:
+                kanvas.itemconfigure(jendela, height=max(1, h - pad * 2))
 
         def sesuaikan(event):
-            kanvas.delete("bentuk")
-            rounded_shape(kanvas, 1, 1, event.width - 2, event.height - 2, radius,
-                          fill=isi_warna, outline=garis, width=1, tags="bentuk")
-            kanvas.tag_lower("bentuk")
-            pad = inset if inset is not None else max(10, radius // 2 + 2)
-            kanvas.coords(jendela, pad, pad)
-            kanvas.itemconfigure(jendela, width=max(1, event.width - pad * 2),
-                                 height=max(1, event.height - pad * 2))
+            if tinggi is None:
+                target_h = max(36, isi.winfo_reqheight() + pad * 2)
+                if abs(event.height - target_h) > 1:
+                    kanvas.configure(height=target_h)
+                gambar_panel(event.width, target_h)
+            else:
+                gambar_panel(event.width, event.height)
+
+        def sesuaikan_isi(_event=None):
+            if tinggi is None and kanvas.winfo_exists():
+                target_h = max(36, isi.winfo_reqheight() + pad * 2)
+                w = kanvas.winfo_width()
+                if abs(kanvas.winfo_height() - target_h) > 1:
+                    kanvas.configure(height=target_h)
+                if w > 2:
+                    gambar_panel(w, target_h)
+
+        def ubah_warna(warna_baru, border_baru):
+            state["isi"] = self.c.get(warna_baru, warna_baru)
+            state["garis"] = self.c.get(border_baru, border_baru)
+            isi.configure(bg=state["isi"])
+            w = kanvas.winfo_width()
+            h = kanvas.winfo_height()
+            if w > 2 and h > 2:
+                gambar_panel(w, h)
 
         kanvas.bind("<Configure>", sesuaikan)
+        if tinggi is None:
+            isi.bind("<Configure>", sesuaikan_isi)
+        pembungkus.ubah_warna = ubah_warna
         return pembungkus, isi
 
     def rounded_field(self, parent, variabel, tinggi=46):
@@ -1047,12 +1172,14 @@ class ProgrammingChallengeApp:
         sidebar = tk.Frame(parent, bg=c["sidebar"], width=240)
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
+        self.sidebar_frame = sidebar
         tk.Frame(parent, bg=c["border"], width=1).pack(side="left", fill="y")
 
         kartu_o, kartu = self.rounded_panel(sidebar, "panel", radius=20, tinggi=88, inset=12)
         kartu_o.pack(side="bottom", fill="x", padx=14, pady=(10, 16))
         self.label(kartu, "Pilot", 8, "muted", "bold").pack(anchor="w")
-        self.label(kartu, self.username or "Tamu", 11, "white", "bold").pack(anchor="w", pady=(2, 4))
+        self.sidebar_pilot_label = self.label(kartu, self.username or "Tamu", 11, "white", "bold")
+        self.sidebar_pilot_label.pack(anchor="w", pady=(2, 4))
         status = self.frame(kartu)
         status.pack(anchor="w")
         titik = tk.Canvas(status, width=10, height=10, bg=kartu.cget("bg"),
@@ -1072,6 +1199,7 @@ class ProgrammingChallengeApp:
         self.label(teks, "Perbatasan Kosmik", 8, "blue").pack(anchor="w")
 
         self.label(sidebar, "MENU", 8, "muted", "bold").pack(anchor="w", padx=24, pady=(0, 8))
+        self.nav_buttons = {}
         navigasi = (
             ("dashboard", "Dashboard", self.show_dashboard),
             ("misi", "Mulai misi", self.show_start_dialog),
@@ -1081,8 +1209,10 @@ class ProgrammingChallengeApp:
         )
         for key, judul, perintah in navigasi:
             gaya = button_style(c, "navon" if key == aktif else "nav", sidebar.cget("bg"))
-            self.button(sidebar, judul, perintah, style=gaya, height=42, size=10,
-                        stretch=True, align="w", icon=key).pack(fill="x", padx=12, pady=2)
+            btn = self.button(sidebar, judul, perintah, style=gaya, height=42, size=10,
+                              stretch=True, align="w", icon=key)
+            btn.pack(fill="x", padx=12, pady=2)
+            self.nav_buttons[key] = btn
         return sidebar
 
     # ------------------------------------------------------------------- hero
@@ -1174,16 +1304,13 @@ class ProgrammingChallengeApp:
     # -------------------------------------------------------------- dashboard
 
     def show_dashboard(self, scroll_pos=0.0):
-        self.mulai_halaman("dashboard")
+        halaman = self.mulai_halaman("dashboard")
         c = self.c
-        utama = self.frame(self.root, "background")
-        utama.pack(fill="both", expand=True)
-        self.buat_sidebar(utama, "dashboard")
 
         scroll_wrap, isi, kanvas = self.buat_area_scroll(
-            utama, "background", padx=28, pady=(22, 24)
+            halaman, "background", padx=28, pady=(22, 24)
         )
-        scroll_wrap.pack(side="left", fill="both", expand=True)
+        scroll_wrap.pack(fill="both", expand=True)
         self.dashboard_canvas = kanvas
 
         atas = self.frame(isi)
@@ -1221,6 +1348,7 @@ class ProgrammingChallengeApp:
         self.create_mission_info(bawah)
         self.create_player_status(bawah)
 
+        self.tampilkan_halaman_shell(halaman)
         if scroll_pos > 0:
             self.root.after_idle(
                 lambda: self.hidup(kanvas) and kanvas.yview_moveto(scroll_pos)
@@ -1245,9 +1373,12 @@ class ProgrammingChallengeApp:
         draw_planet_icon(ikon, 29, 24, 17, warna, latar, gaya)
         nama = self.frame(atas)
         nama.pack(side="left", padx=(8, 0))
-        self.label(nama, planet.upper(), 8, warna, "bold").pack(anchor="w")
-        self.label(nama, level.upper(), 16, "white", "bold").pack(anchor="w")
-        self.label(atas, tingkat, 8, warna, "bold").pack(side="right", anchor="n")
+        lbl_planet = self.label(nama, planet.upper(), 8, warna, "bold")
+        lbl_planet.pack(anchor="w")
+        lbl_level = self.label(nama, level.upper(), 16, "white", "bold")
+        lbl_level.pack(anchor="w")
+        lbl_tingkat = self.label(atas, tingkat, 8, warna, "bold")
+        lbl_tingkat.pack(side="right", anchor="n")
 
         teks = self.label(kartu, deskripsi, 9, "muted", justify="left", anchor="w", wraplength=240)
         teks.pack(fill="x", pady=(8, 0))
@@ -1261,19 +1392,70 @@ class ProgrammingChallengeApp:
             gaya_tombol = button_style(c, "ghost", latar)
             gaya_tombol["fg"] = warna
             teks_tombol = "Pilih planet  →"
-        self.button(kartu, teks_tombol, lambda v=level: self.select_level(v),
-                    style=gaya_tombol, height=32, size=9, padx=16).pack(
-            side="bottom", anchor="w")
+        tombol = self.button(kartu, teks_tombol, lambda v=level: self.select_level(v),
+                             style=gaya_tombol, height=32, size=9, padx=16)
+        tombol.pack(side="bottom", anchor="w")
 
-        for widget in (luar, kartu, ikon, nama, atas):
+        self.planet_widgets[level] = {
+            "luar": luar, "kartu": kartu, "atas": atas, "ikon": ikon,
+            "nama": nama, "lbl_planet": lbl_planet, "lbl_level": lbl_level,
+            "lbl_tingkat": lbl_tingkat, "teks": teks, "tombol": tombol,
+            "warna": warna, "gaya": gaya
+        }
+
+        for widget in (luar, kartu, ikon, nama, atas, lbl_planet, lbl_level, lbl_tingkat, teks):
             widget.bind("<Button-1>", lambda _e, v=level: self.select_level(v))
 
     def select_level(self, level):
-        pos = 0.0
-        if self.hidup(self.dashboard_canvas):
-            pos = self.dashboard_canvas.yview()[0]
+        if self.selected_level == level:
+            return
         self.selected_level = level
-        self.show_dashboard(scroll_pos=pos)
+        c = self.c
+
+        # Perbarui tampilan 3 kartu planet secara in-place tanpa membangun ulang halaman
+        for lvl, info in self.planet_widgets.items():
+            terpilih = (lvl == level)
+            warna = info["warna"]
+            latar = c["panel2"] if terpilih else c["panel"]
+            info["luar"].ubah_warna(latar, warna if terpilih else c["border"])
+            for frame_item in (info["kartu"], info["atas"], info["nama"],
+                               info["lbl_planet"], info["lbl_level"],
+                               info["lbl_tingkat"], info["teks"]):
+                frame_item.configure(bg=latar)
+            ikon = info["ikon"]
+            ikon.configure(bg=latar)
+            ikon.delete("all")
+            draw_planet_icon(ikon, 29, 24, 17, warna, latar, info["gaya"])
+
+            tombol = info["tombol"]
+            tombol.configure(bg=latar)
+            tombol._backdrop = latar
+            if terpilih:
+                gaya_tombol = {"fill": warna, "fg": "#080B18", "hover": mix(warna, "#FFFFFF", 0.2),
+                               "ring": None, "glow": warna, "off": warna, "off_fg": "#080B18"}
+                tombol.set_style(gaya_tombol)
+                tombol.set_text("Dipilih")
+            else:
+                gaya_tombol = button_style(c, "ghost", latar)
+                gaya_tombol["fg"] = warna
+                tombol.set_style(gaya_tombol)
+                tombol.set_text("Pilih planet  →")
+
+        # Perbarui parameter misi secara in-place
+        cfg = INFO_LEVEL.get(level, INFO_LEVEL["noob"])
+        if "badge" in self.mission_info_labels:
+            self.mission_info_labels["badge"].configure(text=level.upper())
+        nilai_baru = {
+            "Skor dasar per soal": f"+{cfg['skor']} poin",
+            "Jawaban benar": f"+{cfg['bonus_waktu']} detik",
+            "Bonus tanpa petunjuk": f"+{cfg['bonus_akurasi']} poin / soal",
+            "Petunjuk per misi": f"{HINT_LIMIT}x (-{cfg['penalti_hint']} detik)",
+            "Kombo 3x benar": f"+{cfg['kombo_poin']} poin & +{cfg['kombo_waktu']} dtk",
+            "Bonus nyawa utuh": f"+{cfg['nyawa_utuh']} poin di akhir",
+        }
+        for kunci, teks_nilai in nilai_baru.items():
+            if kunci in self.mission_info_labels:
+                self.mission_info_labels[kunci].configure(text=teks_nilai)
 
     def load_leaderboard(self):
         return QuizEngine().get_leaderboard(limit=0)
@@ -1288,7 +1470,9 @@ class ProgrammingChallengeApp:
         kepala = self.frame(panel)
         kepala.pack(fill="x", pady=(0, 8))
         self.label(kepala, "Parameter misi", 10, "blue", "bold").pack(side="left")
-        self.label(kepala, self.selected_level.upper(), 8, "gold", "bold").pack(side="right")
+        badge = self.label(kepala, self.selected_level.upper(), 8, "gold", "bold")
+        badge.pack(side="right")
+        self.mission_info_labels["badge"] = badge
 
         info = (
             ("Jumlah soal & durasi", "5 soal  ·  05:00"),
@@ -1318,7 +1502,9 @@ class ProgrammingChallengeApp:
                 warna = "gold"
             else:
                 warna = "white"
-            self.label(sel, nilai, 9, warna, "bold").pack(side="right")
+            lbl_val = self.label(sel, nilai, 9, warna, "bold")
+            lbl_val.pack(side="right")
+            self.mission_info_labels[judul] = lbl_val
 
     def create_player_status(self, parent):
         luar, panel = self.rounded_panel(parent, "panel", radius=22, tinggi=196, lebar=300, inset=14)
@@ -2317,21 +2503,154 @@ class ProgrammingChallengeApp:
         self.result_saved = True
         total_skor = hasil_akhir.get("score", hasil_akhir.get("skor_dasar", 0) + hasil_akhir.get("speed_points", 0))
         nilai = hasil_akhir.get("grade", "D")
+        self.filter_pembahasan = "SEMUA"
         self.show_result_page(total_skor, nilai, hasil_akhir)
 
-    # ------------------------------------------------------------------ hasil
+    # ------------------------------------------------------- hasil & pembahasan
+
+    def gulir_ke_pembahasan(self):
+        if not self.hidup(self.result_scroll_canvas) or not self.hidup(self.review_anchor):
+            return
+        self.root.update_idletasks()
+        bbox = self.result_scroll_canvas.bbox("all")
+        if not bbox or bbox[3] <= 1:
+            return
+        y_target = max(0, self.review_anchor.winfo_y() - 12)
+        self.result_scroll_canvas.yview_moveto(min(1.0, y_target / bbox[3]))
+
+    def ganti_filter_pembahasan(self, kategori):
+        if self.filter_pembahasan == kategori:
+            return
+        self.filter_pembahasan = kategori
+        c = self.c
+        for nama, btn in self.review_filter_buttons.items():
+            if self.hidup(btn):
+                gaya = button_style(
+                    c, "optionon" if nama == kategori else "secondary", btn.cget("bg"))
+                btn.set_style(gaya)
+        self.render_daftar_pembahasan()
+
+    def render_daftar_pembahasan(self):
+        if not self.hidup(self.review_list_frame):
+            return
+        for w in self.review_list_frame.winfo_children():
+            w.destroy()
+
+        kategori = self.filter_pembahasan
+        if kategori == "BENAR":
+            items = [x for x in self.review_items if x.get("is_correct")]
+        elif kategori == "SALAH":
+            items = [x for x in self.review_items if not x.get("is_correct")]
+        else:
+            items = list(self.review_items)
+
+        if not items:
+            self.label(
+                self.review_list_frame,
+                "Tidak ada soal pada kategori ini.",
+                10, "muted"
+            ).pack(anchor="w", pady=12)
+            return
+
+        c = self.c
+        for item in items:
+            benar = bool(item.get("is_correct"))
+            terjawab = bool(item.get("terjawab", True))
+            if benar:
+                warna_status = "green"
+                teks_status = "BENAR"
+            elif terjawab:
+                warna_status = "red"
+                teks_status = "SALAH"
+            else:
+                warna_status = "muted"
+                teks_status = "BELUM DIJAWAB"
+
+            luar_k, kartu = self.rounded_panel(
+                self.review_list_frame, "panel", radius=22, tinggi=None,
+                border=warna_status if terjawab else "border", inset=18
+            )
+            luar_k.pack(fill="x", pady=(0, 12))
+
+            # Header kartu soal
+            hdr = self.frame(kartu)
+            hdr.pack(fill="x", pady=(0, 8))
+            nomor = int(item.get("nomor", 1))
+            self.label(hdr, f"SOAL {nomor:02d}", 9, "blue", "bold").pack(side="left")
+            self.label(hdr, f"  ·  {teks_status}", 9, warna_status, "bold").pack(side="left")
+
+            info_kanan = []
+            if item.get("waktu") is not None:
+                info_kanan.append(f"Waktu: {item['waktu']} dtk")
+            if item.get("hint_dipakai"):
+                info_kanan.append("Pakai petunjuk")
+            if info_kanan:
+                self.label(hdr, "   ·   ".join(info_kanan), 8, "muted").pack(side="right")
+
+            # Pertanyaan & cuplikan kode
+            teks_soal = str(item.get("question", ""))
+            kepala, _pisah, sisa = teks_soal.partition("\n")
+            lbl_tanya = self.label(
+                kartu, kepala, 12, "white", "bold", justify="left", anchor="w", wraplength=760
+            )
+            lbl_tanya.pack(fill="x", pady=(0, 8))
+            self.bungkus_teks(kartu, lbl_tanya, margin=12)
+
+            if sisa.strip():
+                self.code_block(kartu, sisa.strip("\n"), "white", size=9).pack(fill="x", pady=(0, 8))
+
+            snippet = str(item.get("code_snippet", "") or "").strip("\n")
+            if snippet.strip():
+                self.code_block(kartu, rapikan_kode_awal(snippet), "white", size=9).pack(
+                    fill="x", pady=(0, 8))
+
+            # Perbandingan Jawabanmu vs Kunci Jawaban
+            grid = self.frame(kartu)
+            grid.pack(fill="x", pady=(2, 10))
+            grid.grid_columnconfigure(0, weight=1, uniform="rev")
+            grid.grid_columnconfigure(1, weight=1, uniform="rev")
+
+            kol_user = self.frame(grid)
+            kol_user.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+            self.label(kol_user, "Jawabanmu", 9, warna_status, "bold").pack(anchor="w", pady=(0, 4))
+            jwb_user = str(item.get("user_answer", "")).strip() or "(Kosong)"
+            self.code_block(
+                kol_user, jwb_user,
+                "green" if benar else ("red" if terjawab else "muted"), size=9
+            ).pack(fill="x")
+
+            kol_kunci = self.frame(grid)
+            kol_kunci.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+            judul_kunci = (
+                "Kunci jawaban" if item.get("level") == "noob"
+                else ("Solusi / Target keluaran" if item.get("level") == "pro" else "Solusi / Pengujian fungsi")
+            )
+            self.label(kol_kunci, judul_kunci, 9, "green", "bold").pack(anchor="w", pady=(0, 4))
+            kunci_teks = str(item.get("kunci_jawaban", "")).strip() or "-"
+            self.code_block(kol_kunci, kunci_teks, "green", size=9).pack(fill="x")
+
+            # Kotak Penjelasan Edukatif
+            luar_p, box_p = self.rounded_panel(
+                kartu, "panel2", radius=14, tinggi=None, border=c["border"], inset=12
+            )
+            luar_p.pack(fill="x")
+            self.label(box_p, "Pembahasan & Konsep Kunci", 9, "gold", "bold").pack(anchor="w", pady=(0, 4))
+            lbl_penjelasan = self.label(
+                box_p, str(item.get("penjelasan", "")), 10, "white",
+                justify="left", anchor="w", wraplength=740
+            )
+            lbl_penjelasan.pack(fill="x")
+            self.bungkus_teks(box_p, lbl_penjelasan, margin=12)
 
     def show_result_page(self, total_skor, nilai, hasil):
-        self.mulai_halaman("result")
+        halaman = self.mulai_halaman("result", nav_aktif="dashboard")
         self.last_result = (total_skor, nilai, hasil)
-        utama = self.frame(self.root, "background")
-        utama.pack(fill="both", expand=True)
-        self.buat_sidebar(utama, "dashboard")
 
-        scroll_wrap, isi, _kanvas = self.buat_area_scroll(
-            utama, "background", padx=40, pady=30
+        scroll_wrap, isi, kanvas = self.buat_area_scroll(
+            halaman, "background", padx=40, pady=30
         )
-        scroll_wrap.pack(side="left", fill="both", expand=True)
+        scroll_wrap.pack(fill="both", expand=True)
+        self.result_scroll_canvas = kanvas
 
         menang = hasil.get("status_misi") == "SELESAI" if "status_misi" in hasil else (self.result_reason == "menang")
         warna_status = "green" if menang else "red"
@@ -2344,7 +2663,7 @@ class ProgrammingChallengeApp:
             judul_hasil = f"Misi Gagal — {sebab}"
             ringkasan = (f"{self.correct_answers} dari {self.total_questions} soal terjawab benar "
                          f"sebelum {'nyawa habis' if self.result_reason == 'nyawa' else 'waktu habis'}. "
-                         "Coba lagi untuk skor lebih tinggi.")
+                         "Pelajari pembahasan di bawah untuk meningkatkan skormu.")
 
         self.label(isi, "Laporan misi", 9, "muted", "bold").pack(anchor="w")
         kepala = self.frame(isi)
@@ -2426,67 +2745,90 @@ class ProgrammingChallengeApp:
         self.button(aksi, "Kembali ke dashboard", self.show_dashboard, "primary", height=40).pack(side="left")
         self.button(aksi, "Lihat papan peringkat", self.show_leaderboard, "secondary", height=40).pack(
             side="left", padx=10)
+        self.button(aksi, "Pembahasan soal  ↓", self.gulir_ke_pembahasan, "gold", height=40, glow=False).pack(
+            side="right")
+
+        # ---------------- Section Pembahasan Soal ----------------
+        self.review_items = hasil.get("pembahasan", [])
+        if self.review_items:
+            tk.Frame(isi, bg=self.c["border"], height=1).pack(fill="x", pady=(6, 20))
+            kepala_rev = self.frame(isi)
+            kepala_rev.pack(fill="x", pady=(0, 12))
+            self.review_anchor = kepala_rev
+
+            judul_rev = self.frame(kepala_rev)
+            judul_rev.pack(side="left")
+            self.label(judul_rev, "Evaluasi pembelajaran", 9, "blue", "bold").pack(anchor="w")
+            self.label(judul_rev, "Pembahasan soal", 20, "white", "bold").pack(anchor="w", pady=(2, 0))
+
+            jml_semua = len(self.review_items)
+            jml_benar = sum(1 for x in self.review_items if x.get("is_correct"))
+            jml_salah = jml_semua - jml_benar
+
+            tab_rev = self.frame(kepala_rev)
+            tab_rev.pack(side="right", anchor="s")
+            self.review_filter_buttons = {}
+            for kat, teks_tab in (
+                ("SEMUA", f"SEMUA  {jml_semua}"),
+                ("BENAR", f"BENAR  {jml_benar}"),
+                ("SALAH", f"SALAH  {jml_salah}"),
+            ):
+                gaya = button_style(
+                    self.c, "optionon" if kat == self.filter_pembahasan else "secondary",
+                    tab_rev.cget("bg")
+                )
+                btn = self.button(
+                    tab_rev, teks_tab, lambda k=kat: self.ganti_filter_pembahasan(k),
+                    style=gaya, height=32, size=9, padx=14, glow=False
+                )
+                btn.pack(side="left", padx=(6, 0))
+                self.review_filter_buttons[kat] = btn
+
+            self.review_list_frame = self.frame(isi)
+            self.review_list_frame.pack(fill="x", pady=(4, 10))
+            self.render_daftar_pembahasan()
+
+        self.tampilkan_halaman_shell(halaman)
 
     # ------------------------------------------------------------ leaderboard
 
     def ganti_filter_peringkat(self, nama):
+        if self.filter_peringkat == nama:
+            return
         self.filter_peringkat = nama
-        self.show_leaderboard()
-
-    def show_leaderboard(self):
-        self.mulai_halaman("leaderboard")
         c = self.c
-        utama = self.frame(self.root, "background")
-        utama.pack(fill="both", expand=True)
-        self.buat_sidebar(utama, "leaderboard")
-        isi = self.frame(utama, "background")
-        isi.pack(side="left", fill="both", expand=True, padx=34, pady=28)
+        for key, btn in self.lb_filter_buttons.items():
+            if self.hidup(btn):
+                gaya = button_style(
+                    c, "optionon" if key == nama else "secondary", btn.cget("bg"))
+                btn.set_style(gaya)
+        self.perbarui_tabel_peringkat()
+        if self.hidup(self.lb_scroll_canvas):
+            self.lb_scroll_canvas.yview_moveto(0)
 
-        self.label(isi, "Peringkat galaksi", 9, "muted", "bold").pack(anchor="w")
-        self.label(isi, "Papan peringkat", 25, "white", "bold").pack(anchor="w", pady=(4, 14))
+    def perbarui_tabel_peringkat(self):
+        if not self.hidup(self.lb_tabel):
+            return
+        for w in self.lb_tabel.winfo_children():
+            w.destroy()
 
+        c = self.c
         semua = sorted(self.load_leaderboard(), key=self.total_skor_pemain, reverse=True)
-        kunci_aktif = dict(FILTER_PERINGKAT).get(self.filter_peringkat)
+        if self.filter_peringkat not in dict(FILTER_PERINGKAT):
+            self.filter_peringkat = "NOOB"
+        kunci_aktif = dict(FILTER_PERINGKAT)[self.filter_peringkat]
         tampil = [
             item for item in semua
-            if kunci_aktif is None or str(item.get("level", "")).lower() == kunci_aktif
+            if str(item.get("level", "")).lower() == kunci_aktif
         ]
 
-        tab = self.frame(isi)
-        tab.pack(fill="x", pady=(0, 12))
-        for nama, kunci in FILTER_PERINGKAT:
-            jumlah = len(semua) if kunci is None else sum(
-                1 for item in semua if str(item.get("level", "")).lower() == kunci)
-            gaya = button_style(
-                c, "optionon" if nama == self.filter_peringkat else "secondary", tab.cget("bg"))
-            self.button(tab, f"{nama}  {jumlah}", lambda n=nama: self.ganti_filter_peringkat(n),
-                        style=gaya, height=34, size=9, padx=16, glow=False).pack(
-                side="left", padx=(0, 8))
-        self.label(tab, f"{len(tampil)} catatan", 9, "muted").pack(side="right")
-
-        aksi = self.frame(isi)
-        aksi.pack(side="bottom", fill="x", pady=(14, 0))
-        self.button(aksi, "Kembali ke dashboard", self.show_dashboard, "secondary").pack(anchor="w")
-
-        luar, tabel_isi = self.rounded_panel(isi, "panel", radius=24, tinggi=300, inset=14)
-        luar.pack(fill="both", expand=True)
-        tabel_isi.grid_rowconfigure(1, weight=1)
-        tabel_isi.grid_columnconfigure(0, weight=1)
+        if self.hidup(self.lb_count_label):
+            self.lb_count_label.configure(text=f"{len(tampil)} catatan")
 
         kolom = (
             ("Peringkat", 0.10), ("Nama pilot", 0.25), ("Planet", 0.13),
             ("Skor dasar", 0.13), ("Poin bonus", 0.14), ("Status", 0.14), ("Nilai", 0.11)
         )
-        kepala = self.frame(tabel_isi)
-        kepala.grid(row=0, column=0, sticky="ew", padx=6)
-        for indeks, (judul, bobot) in enumerate(kolom):
-            kepala.grid_columnconfigure(indeks, weight=int(bobot * 100), uniform="lb")
-            self.label(kepala, judul.upper(), 8, "muted", "bold").grid(
-                row=0, column=indeks, sticky="w", padx=10, pady=(2, 10))
-
-        scroll_wrap, tabel, _kanvas = self.buat_area_scroll(tabel_isi, c["panel"])
-        scroll_wrap.grid(row=1, column=0, sticky="nsew")
-
         saya = self.username.strip().casefold()
         medali = {1: "gold", 2: "muted", 3: "purple"}
         for nomor, item in enumerate(tampil, start=1):
@@ -2500,12 +2842,12 @@ class ProgrammingChallengeApp:
             )
             if milik:
                 pembungkus, baris = self.rounded_panel(
-                    tabel, "panel2", radius=16, tinggi=48, border="purple", inset=6)
+                    self.lb_tabel, "panel2", radius=16, tinggi=48, border="purple", inset=6)
                 pembungkus.pack(fill="x", pady=3)
                 pad_label = 10
                 baris.grid_rowconfigure(0, weight=1)
             else:
-                pembungkus = self.frame(tabel)
+                pembungkus = self.frame(self.lb_tabel)
                 pembungkus.pack(fill="x")
                 baris = self.frame(pembungkus)
                 baris.pack(fill="x", padx=6)
@@ -2530,24 +2872,75 @@ class ProgrammingChallengeApp:
                     row=0, column=indeks, sticky="w", padx=pad_label,
                     pady=0 if milik else 10)
             if not milik:
-                tk.Frame(tabel, bg=c["border"], height=1).pack(fill="x", padx=6)
+                tk.Frame(self.lb_tabel, bg=c["border"], height=1).pack(fill="x", padx=6)
         if not tampil:
-            pesan = ("Belum ada catatan misi." if kunci_aktif is None
-                     else f"Belum ada catatan untuk planet {self.filter_peringkat}.")
-            self.label(tabel, pesan, 10, "muted").pack(anchor="w", padx=16, pady=16)
+            pesan = f"Belum ada catatan untuk planet {self.filter_peringkat}."
+            self.label(self.lb_tabel, pesan, 10, "muted").pack(anchor="w", padx=16, pady=16)
+
+    def show_leaderboard(self):
+        halaman = self.mulai_halaman("leaderboard")
+        c = self.c
+        isi = self.frame(halaman, "background")
+        isi.pack(fill="both", expand=True, padx=34, pady=28)
+
+        self.label(isi, "Peringkat galaksi", 9, "muted", "bold").pack(anchor="w")
+        self.label(isi, "Papan peringkat", 25, "white", "bold").pack(anchor="w", pady=(4, 14))
+
+        semua = self.load_leaderboard()
+        if self.filter_peringkat not in dict(FILTER_PERINGKAT):
+            self.filter_peringkat = "NOOB"
+
+        tab = self.frame(isi)
+        tab.pack(fill="x", pady=(0, 12))
+        self.lb_filter_buttons = {}
+        for nama, kunci in FILTER_PERINGKAT:
+            jumlah = sum(1 for item in semua if str(item.get("level", "")).lower() == kunci)
+            gaya = button_style(
+                c, "optionon" if nama == self.filter_peringkat else "secondary", tab.cget("bg"))
+            btn = self.button(tab, f"{nama}  {jumlah}", lambda n=nama: self.ganti_filter_peringkat(n),
+                              style=gaya, height=34, size=9, padx=16, glow=False)
+            btn.pack(side="left", padx=(0, 8))
+            self.lb_filter_buttons[nama] = btn
+        self.lb_count_label = self.label(tab, "0 catatan", 9, "muted")
+        self.lb_count_label.pack(side="right")
+
+        aksi = self.frame(isi)
+        aksi.pack(side="bottom", fill="x", pady=(14, 0))
+        self.button(aksi, "Kembali ke dashboard", self.show_dashboard, "secondary").pack(anchor="w")
+
+        luar, tabel_isi = self.rounded_panel(isi, "panel", radius=24, tinggi=300, inset=14)
+        luar.pack(fill="both", expand=True)
+        tabel_isi.grid_rowconfigure(1, weight=1)
+        tabel_isi.grid_columnconfigure(0, weight=1)
+
+        kolom = (
+            ("Peringkat", 0.10), ("Nama pilot", 0.25), ("Planet", 0.13),
+            ("Skor dasar", 0.13), ("Poin bonus", 0.14), ("Status", 0.14), ("Nilai", 0.11)
+        )
+        kepala = self.frame(tabel_isi)
+        kepala.grid(row=0, column=0, sticky="ew", padx=6)
+        for indeks, (judul, bobot) in enumerate(kolom):
+            kepala.grid_columnconfigure(indeks, weight=int(bobot * 100), uniform="lb")
+            self.label(kepala, judul.upper(), 8, "muted", "bold").grid(
+                row=0, column=indeks, sticky="w", padx=10, pady=(2, 10))
+
+        scroll_wrap, tabel, kanvas = self.buat_area_scroll(tabel_isi, c["panel"])
+        scroll_wrap.grid(row=1, column=0, sticky="nsew")
+        self.lb_tabel = tabel
+        self.lb_scroll_canvas = kanvas
+        self.perbarui_tabel_peringkat()
+
+        self.tampilkan_halaman_shell(halaman)
 
     # ------------------------------------------------------------ pencapaian
 
     def show_achievement(self):
-        self.mulai_halaman("achievement")
-        utama = self.frame(self.root, "background")
-        utama.pack(fill="both", expand=True)
-        self.buat_sidebar(utama, "achievement")
+        halaman = self.mulai_halaman("achievement")
 
         scroll_wrap, isi, _kanvas = self.buat_area_scroll(
-            utama, "background", padx=36, pady=28
+            halaman, "background", padx=36, pady=28
         )
-        scroll_wrap.pack(side="left", fill="both", expand=True)
+        scroll_wrap.pack(fill="both", expand=True)
 
         self.label(isi, "Catatan pilot", 9, "muted", "bold").pack(anchor="w")
         self.label(isi, "Pencapaian", 25, "white", "bold").pack(anchor="w", pady=(4, 16))
@@ -2575,7 +2968,7 @@ class ProgrammingChallengeApp:
             ("Pengumpul bintang", "Kumpulkan 100 poin total.", total_skor >= 100),
             ("Legenda kosmik", "Kumpulkan 500 poin total.", total_skor >= 500),
         )
-        luar, panel = self.rounded_panel(isi, "panel", radius=24, tinggi=380, inset=18)
+        luar, panel = self.rounded_panel(isi, "panel", radius=24, tinggi=445, inset=18)
         luar.pack(fill="x")
         for indeks, (judul, deskripsi, terbuka) in enumerate(daftar):
             if indeks:
@@ -2600,18 +2993,17 @@ class ProgrammingChallengeApp:
         self.button(isi, "Kembali ke dashboard", self.show_dashboard, "secondary").pack(
             anchor="w", pady=18)
 
+        self.tampilkan_halaman_shell(halaman)
+
     # ------------------------------------------------------------------ tentang
 
     def show_about(self):
-        self.mulai_halaman("about")
-        utama = self.frame(self.root, "background")
-        utama.pack(fill="both", expand=True)
-        self.buat_sidebar(utama, "about")
+        halaman = self.mulai_halaman("about")
 
         scroll_wrap, isi, _kanvas = self.buat_area_scroll(
-            utama, "background", padx=38, pady=30
+            halaman, "background", padx=38, pady=30
         )
-        scroll_wrap.pack(side="left", fill="both", expand=True)
+        scroll_wrap.pack(fill="both", expand=True)
 
         self.label(isi, "Informasi proyek", 9, "muted", "bold").pack(anchor="w")
         self.label(isi, "Tentang PyChallenge", 26, "white", "bold").pack(anchor="w", pady=(4, 18))
@@ -2634,8 +3026,10 @@ class ProgrammingChallengeApp:
             "Lima soal acak per sesi yang diurutkan bertahap dari yang paling ringan hingga paling menantang.",
             "Editor kode dengan nomor baris, pewarnaan sintaks, auto-indent, uji kode (F5), dan proteksi infinite loop.",
             "Penilaian adil: skor dasar per level, bonus kecepatan, bonus mandiri tanpa petunjuk, kombo 3x, dan bonus nyawa utuh.",
-            "Penyimpanan riwayat misi ke JSON dengan deteksi rekor pribadi baru, papan peringkat, pencapaian, dan mode gelap/terang.",
+            "Pembahasan soal lengkap di akhir misi, penyimpanan riwayat ke JSON, papan peringkat per level, pencapaian, dan mode gelap/terang.",
         ):
             self.label(panel, f"—  {item}", 10, "muted").pack(anchor="w", pady=3)
         self.button(isi, "Kembali ke dashboard", self.show_dashboard, "secondary").pack(
             anchor="w", pady=20)
+
+        self.tampilkan_halaman_shell(halaman)

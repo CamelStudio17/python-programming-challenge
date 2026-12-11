@@ -62,6 +62,7 @@ class QuizEngine:
         self.total_dijawab = 0
         self.waktu_per_soal = []
         self.soal_salah = []
+        self.riwayat_jawaban = []
         self.bonus_nyawa_utuh = 0
 
         self.max_hints = 3
@@ -150,6 +151,7 @@ class QuizEngine:
         self.total_dijawab = 0
         self.waktu_per_soal = []
         self.soal_salah = []
+        self.riwayat_jawaban = []
         self.bonus_nyawa_utuh = 0
 
         self.max_hints = 3
@@ -244,6 +246,78 @@ class QuizEngine:
         else:
             return f"Pastikan fungsi '{soal.get('function_name', '')}' menggunakan 'return' untuk mengembalikan hasil."
 
+    def _kunci_jawaban_soal(self, soal: dict) -> str:
+        if self.level == "noob":
+            kunci_mentah = str(soal.get("answer", "")).strip()
+            huruf = kunci_mentah.split(".")[0].strip().upper() if "." in kunci_mentah else kunci_mentah.upper()
+            for opsi in soal.get("options", []):
+                opsi_str = str(opsi).strip()
+                if opsi_str.upper().startswith(f"{huruf}.") or opsi_str.upper() == kunci_mentah.upper():
+                    return opsi_str
+            return kunci_mentah
+
+        if self.level == "pro":
+            solusi = str(soal.get("solution") or soal.get("solution_code") or "").strip()
+            target = str(soal.get("expected_output", "")).strip()
+            if solusi:
+                return f"{solusi}\n\n# Target keluaran:\n{target}"
+            return target
+
+        nama_fungsi = str(soal.get("function_name", ""))
+        kasus = soal.get("test_cases", [])
+        baris_tes = []
+        for t in kasus:
+            argumen = ", ".join(repr(x) for x in t.get("inputs", []))
+            baris_tes.append(f"{nama_fungsi}({argumen})  ->  {t.get('expected')!r}")
+        solusi = str(soal.get("solution") or soal.get("solution_code") or "").strip()
+        if solusi:
+            return f"{solusi}\n\n# Pengujian:\n" + "\n".join(baris_tes)
+        return "\n".join(baris_tes)
+
+    def _buat_penjelasan_edukatif(self, soal: dict, user_answer: str, hasil_cek: dict, terjawab: bool = True) -> str:
+        penjelasan_kustom = str(soal.get("explanation") or soal.get("pembahasan") or "").strip()
+        if penjelasan_kustom:
+            return penjelasan_kustom
+
+        hint = str(soal.get("hint", "")).strip()
+        benar = bool(hasil_cek.get("is_correct", False))
+        pesan_cek = str(hasil_cek.get("message", "")).strip()
+
+        if self.level == "noob":
+            kunci = self._kunci_jawaban_soal(soal)
+            bagian = [f"Jawaban yang tepat adalah '{kunci}'."]
+            if hint:
+                bagian.append(f"Konsep utama: {hint}")
+            if not terjawab:
+                bagian.append("Soal ini belum sempat terjawab karena sesi misi berakhir lebih dulu.")
+            elif not benar and user_answer.strip():
+                bagian.append(f"Pilihan '{user_answer.strip()}' belum sesuai dengan logika atau sintaks Python yang diminta pada soal.")
+            return " ".join(bagian)
+
+        if self.level == "pro":
+            target = str(soal.get("expected_output", "")).strip()
+            bagian = [f"Program harus menghasilkan keluaran persis '{target}' melalui fungsi print()."]
+            if hint:
+                bagian.append(f"Petunjuk perbaikan: {hint}")
+            if not terjawab:
+                bagian.append("Periksa baris kode awal untuk menemukan kesalahan sintaks, indentasi, atau logika sebelum mencetak hasil.")
+            elif not benar and pesan_cek:
+                baris_pertama = pesan_cek.splitlines()[0]
+                bagian.append(f"Evaluasi kode terakhir: {baris_pertama}")
+            return " ".join(bagian)
+
+        nama_fungsi = str(soal.get("function_name", ""))
+        jumlah_tes = len(soal.get("test_cases", []))
+        bagian = [
+            f"Fungsi '{nama_fungsi}' harus memproses parameter input lalu mengembalikan hasil menggunakan pernyataan 'return' (bukan hanya print) agar lolos seluruh {jumlah_tes} pengujian."
+        ]
+        if hint:
+            bagian.append(f"Pendekatan algoritma: {hint}")
+        if terjawab and not benar and pesan_cek:
+            baris_pertama = pesan_cek.splitlines()[0]
+            bagian.append(f"Evaluasi kode terakhir: {baris_pertama}")
+        return " ".join(bagian)
+
     def _hitung_poin_kecepatan(self, time_taken: float) -> int:
         konfig = self._konfig_aktif()
         batas_1, batas_2, batas_3 = konfig["batas_cepat"]
@@ -261,6 +335,7 @@ class QuizEngine:
         soal_sekarang = self.soal_terpilih[self.index_soal]
         hasil_cek = grade_answer(self.level, soal_sekarang, user_answer)
         konfig = self._konfig_aktif()
+        hint_soal_ini = self.hint_terpakai
 
         self.total_dijawab += 1
         self.waktu_per_soal.append(time_taken)
@@ -276,7 +351,7 @@ class QuizEngine:
             self.sisa_waktu += konfig["bonus_waktu"]
 
             bonus_speed = self._hitung_poin_kecepatan(time_taken)
-            if not self.hint_terpakai:
+            if not hint_soal_ini:
                 bonus_akurasi = konfig["bonus_akurasi"]
 
             self.speed_points += bonus_speed + bonus_akurasi
@@ -296,6 +371,23 @@ class QuizEngine:
             self.nyawa -= 1
             self.streak = 0
             self.soal_salah.append(soal_sekarang.get("id", f"Soal {self.index_soal + 1}"))
+
+        self.riwayat_jawaban.append({
+            "nomor": self.index_soal + 1,
+            "id": soal_sekarang.get("id", f"Soal {self.index_soal + 1}"),
+            "level": self.level,
+            "question": soal_sekarang.get("question", ""),
+            "code_snippet": soal_sekarang.get("code_snippet", ""),
+            "starter_code": soal_sekarang.get("starter_code", ""),
+            "is_correct": bool(hasil_cek["is_correct"]),
+            "terjawab": True,
+            "user_answer": user_answer,
+            "kunci_jawaban": self._kunci_jawaban_soal(soal_sekarang),
+            "output_user": hasil_cek.get("output", ""),
+            "waktu": round(time_taken, 1),
+            "hint_dipakai": hint_soal_ini,
+            "penjelasan": self._buat_penjelasan_edukatif(soal_sekarang, user_answer, hasil_cek, True),
+        })
 
         self.index_soal += 1
         self.hint_terpakai = False
@@ -367,6 +459,27 @@ class QuizEngine:
         )
         status_misi = "SELESAI" if misi_tuntas else "GAGAL"
 
+        # Lengkapi pembahasan untuk soal yang belum sempat dikerjakan jika misi berakhir lebih awal
+        pembahasan_lengkap = list(self.riwayat_jawaban)
+        for idx in range(len(pembahasan_lengkap), len(self.soal_terpilih)):
+            soal_sisa = self.soal_terpilih[idx]
+            pembahasan_lengkap.append({
+                "nomor": idx + 1,
+                "id": soal_sisa.get("id", f"Soal {idx + 1}"),
+                "level": self.level,
+                "question": soal_sisa.get("question", ""),
+                "code_snippet": soal_sisa.get("code_snippet", ""),
+                "starter_code": soal_sisa.get("starter_code", ""),
+                "is_correct": False,
+                "terjawab": False,
+                "user_answer": "(Tidak sempat dijawab)",
+                "kunci_jawaban": self._kunci_jawaban_soal(soal_sisa),
+                "output_user": "",
+                "waktu": None,
+                "hint_dipakai": False,
+                "penjelasan": self._buat_penjelasan_edukatif(soal_sisa, "", {}, False),
+            })
+
         data_lama = self.get_leaderboard(limit=0)
         skor_pribadi_lama = [
             r.get("score", r.get("skor_dasar", 0) + r.get("speed_points", 0))
@@ -394,10 +507,13 @@ class QuizEngine:
             "bonus_nyawa_utuh": self.bonus_nyawa_utuh,
             "is_new_high_score": is_new_high_score,
             "rekor_sebelumnya": rekor_sebelumnya,
-            "soal_salah": self.soal_salah
+            "soal_salah": self.soal_salah,
+            "pembahasan": pembahasan_lengkap,
         }
 
-        data_lama.append(hasil_akhir)
+        # Simpan ke JSON tanpa field pembahasan yang panjang agar file leaderboard tetap ringan
+        catatan_simpan = {k: v for k, v in hasil_akhir.items() if k != "pembahasan"}
+        data_lama.append(catatan_simpan)
         self._pastikan_file_leaderboard()
         with open(self.leaderboard_file, "w", encoding="utf-8") as file:
             json.dump(data_lama, file, indent=2)
