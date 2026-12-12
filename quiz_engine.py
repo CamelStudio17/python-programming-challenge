@@ -1,10 +1,15 @@
-import json
+# Mengimpor modul untuk membaca dan menyimpan data JSON,
+# mengelola file, mengacak soal, serta mencatat tanggal permainan.
+import json 
 import os
 import random
 from datetime import datetime
+
+# Mengimpor fungsi pemeriksa jawaban dan uji coba kode.
 from auto_grader import grade_answer, preview_code
 
 
+# Konfigurasi skor, bonus, dan penalti untuk setiap tingkat kesulitan.
 KONFIG_LEVEL = {
     "noob": {
         "skor_soal": 20,
@@ -41,11 +46,12 @@ KONFIG_LEVEL = {
     },
 }
 
-
+# Class utama yang mengatur logika dan jalannya permainan PyChallenge.
 class QuizEngine:
     _riwayat_global = {"noob": set(), "pro": set(), "hacker": set()}
     _ronde_terakhir_global = {"noob": set(), "pro": set(), "hacker": set()}
 
+     # Fungsi untuk menginisialisasi data awal permainan.
     def __init__(self, question_file="data/questions.json", leaderboard_file="data/leaderboard.json"):
         self.question_file = question_file
         self.leaderboard_file = leaderboard_file
@@ -77,6 +83,7 @@ class QuizEngine:
     def _konfig_aktif(self) -> dict:
         return KONFIG_LEVEL.get(self.level, KONFIG_LEVEL["noob"])
 
+    # Memastikan file leaderboard tersedia dan memiliki format JSON yang benar.
     def _pastikan_file_leaderboard(self):
         folder = os.path.dirname(self.leaderboard_file)
         if folder and not os.path.exists(folder):
@@ -96,6 +103,7 @@ class QuizEngine:
             with open(self.leaderboard_file, "w", encoding="utf-8") as file:
                 json.dump([], file, indent=2)
 
+    # Memeriksa kelengkapan data soal sesuai format masing-masing level.
     def _validasi_daftar_soal(self, daftar_soal: list, level: str) -> list:
         soal_valid = []
         if not isinstance(daftar_soal, list):
@@ -139,6 +147,7 @@ class QuizEngine:
             return soal_id
         return str(soal.get("question", "")).strip()
 
+    # Menghapus soal yang memiliki ID atau pertanyaan duplikat.
     def _deduplikasi_soal(self, daftar_soal: list) -> list:
         hasil = []
         terlihat = set()
@@ -149,6 +158,7 @@ class QuizEngine:
                 hasil.append(soal)
         return hasil
 
+     # Memilih soal secara acak agar setiap sesi permainan bervariasi.
     def _pilih_soal_acak(self, daftar_soal: list, jumlah_ambil: int) -> list:
         if jumlah_ambil <= 0 or not daftar_soal:
             return []
@@ -187,6 +197,8 @@ class QuizEngine:
 
         return terpilih
 
+    # Memulai permainan, mengatur ulang status pemain,
+    # membaca bank soal, dan mengambil maksimal lima soal.
     def start_game(self, username: str, level: str) -> dict:
         self.username = username.strip() or "Player"
         self.level = level.lower().strip()
@@ -229,9 +241,11 @@ class QuizEngine:
 
         return self.soal_terpilih[0] if self.soal_terpilih else {}
 
+    # Mengirim kode pengguna ke auto_grader untuk dicoba dijalankan.
     def test_run_code(self, user_answer: str) -> dict:
         return preview_code(user_answer)
 
+    # Mengambil petunjuk soal dan menerapkan aturan penggunaan hint.
     def use_hint(self) -> dict:
         if not self.soal_terpilih or self.index_soal >= len(self.soal_terpilih):
             return {
@@ -407,6 +421,7 @@ class QuizEngine:
             return poin_3
         return 0
 
+    # Memeriksa jawaban dan memperbarui skor, waktu, nyawa, serta combo.
     def submit_answer(self, user_answer: str, time_taken: float) -> dict:
         soal_sekarang = self.soal_terpilih[self.index_soal]
         hasil_cek = grade_answer(self.level, soal_sekarang, user_answer)
@@ -488,6 +503,7 @@ class QuizEngine:
             "next_question": soal_berikutnya
         }
 
+    # Menentukan predikat akhir berdasarkan perolehan skor pemain.
     def _tentukan_grade(self, misi_tuntas: bool) -> str:
         konfig = self._konfig_aktif()
         jumlah_soal = max(1, len(self.soal_terpilih))
@@ -517,6 +533,7 @@ class QuizEngine:
             return "C"
         return "D"
 
+    # Menghitung hasil akhir permainan dan menyimpan riwayat skor.
     def get_final_result(self) -> dict:
         akurasi = round((self.benar_count / self.total_dijawab) * 100, 1) if self.total_dijawab > 0 else 0.0
         rata_waktu = round(sum(self.waktu_per_soal) / len(self.waktu_per_soal), 2) if self.waktu_per_soal else 0.0
@@ -584,6 +601,8 @@ class QuizEngine:
 
         return hasil_akhir
 
+    # Membaca data leaderboard, mengurutkan skor,
+    # dan menampilkan peringkat pemain.
     def get_leaderboard(self, level_filter="all", limit=10) -> list:
         self._pastikan_file_leaderboard()
         try:

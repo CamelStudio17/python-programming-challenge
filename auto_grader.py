@@ -1,8 +1,10 @@
+#Mengimpor modul untuk menampung output program dan memantau proses eksekusi kode.
 import io
 import sys
 from contextlib import redirect_stdout
 
-
+# Daftar perintah yang tidak diperbolehkan saat pengguna menjalankan kode.
+# Tujuannya untuk membatasi penggunaan perintah tertentu di dalam arena coding.
 KATA_TERLARANG = [
     "import os",
     "import sys",
@@ -17,7 +19,7 @@ KATA_TERLARANG = [
     "exec(",
 ]
 
-
+# Fungsi untuk memeriksa apakah kode pengguna mengandung perintah terlarang.
 def _cek_kode_aman(kode):
     kode_kecil = kode.lower()
     for kata in KATA_TERLARANG:
@@ -26,6 +28,8 @@ def _cek_kode_aman(kode):
     return True, ""
 
 
+# Fungsi untuk menjalankan kode pengguna dengan batas jumlah langkah.
+# Pembatasan ini membantu menghentikan proses yang berjalan terlalu lama.
 def _jalankan_exec_aman(kode, ruang_lingkup, batas_langkah=25000):
     langkah = 0
 
@@ -44,6 +48,7 @@ def _jalankan_exec_aman(kode, ruang_lingkup, batas_langkah=25000):
         sys.settrace(None)
 
 
+# Fungsi untuk menjalankan fungsi buatan pengguna dengan batas jumlah langkah.
 def _jalankan_fungsi_aman(fungsi, argumen, batas_langkah=25000):
     langkah = 0
 
@@ -62,6 +67,7 @@ def _jalankan_fungsi_aman(fungsi, argumen, batas_langkah=25000):
         sys.settrace(None)
 
 
+# Fungsi untuk mengubah pesan error Python menjadi penjelasan yang lebih mudah dipahami.
 def _terjemahkan_error(error):
     if isinstance(error, SyntaxError):
         return "SyntaxError: Periksa penulisan tanda kurung, titik dua (:), atau tanda kutip."
@@ -84,11 +90,14 @@ def _terjemahkan_error(error):
     return f"{type(error).__name__}: {error}"
 
 
+# Fungsi untuk merapikan hasil output agar mudah dibandingkan.
 def _rapikan_output(teks):
     baris_bersih = [baris.strip() for baris in teks.strip().splitlines()]
     return "\n".join(baris_bersih)
 
 
+# Fungsi untuk mencoba menjalankan kode sebelum pengguna mengirim jawaban.
+# Hasil percobaan ditampilkan melalui fitur Test Run.
 def preview_code(user_answer):
     if user_answer.strip() == "":
         return {"success": False, "output": "Kode masih kosong!"}
@@ -117,9 +126,10 @@ def preview_code(user_answer):
         return {"success": False, "output": _terjemahkan_error(error)}
 
 
+# Fungsi utama untuk memeriksa jawaban berdasarkan tingkat kesulitan.
 def grade_answer(level, question_data, user_answer):
     level = level.lower().strip()
-
+    # Level Noob: membandingkan pilihan pengguna dengan kunci jawaban.
     if level == "noob":
         kunci = question_data["answer"].strip().upper()
         jawaban = user_answer.strip().upper()
@@ -133,6 +143,7 @@ def grade_answer(level, question_data, user_answer):
             return {"is_correct": True, "output": jawaban, "message": "Benar!"}
         return {"is_correct": False, "output": jawaban, "message": f"Salah, jawaban yang tepat adalah {kunci}."}
 
+    # Level Pro: menjalankan kode dan membandingkan output dengan target.
     elif level == "pro":
         if user_answer.strip() == "":
             return {"is_correct": False, "output": "", "message": "Kode masih kosong!"}
@@ -174,6 +185,7 @@ def grade_answer(level, question_data, user_answer):
         except Exception as error:
             return {"is_correct": False, "output": "", "message": _terjemahkan_error(error)}
 
+    # Level Hacker: menjalankan fungsi dan menguji hasilnya menggunakan test case.
     elif level == "hacker":
         if user_answer.strip() == "":
             return {"is_correct": False, "output": "", "message": "Kode masih kosong!"}

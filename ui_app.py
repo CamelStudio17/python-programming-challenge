@@ -1,9 +1,11 @@
+# Mengimpor fungsi pemeriksa jawaban dan uji coba kode.
 import tkinter as tk
 import time
 
+# Menghubungkan antarmuka aplikasi dengan mesin permainan.
 from quiz_engine import QuizEngine
 
-
+# Mengatur batas penggunaan petunjuk dan konfigurasi tampilan level.
 HINT_LIMIT = 3
 FILTER_PERINGKAT = (("NOOB", "noob"), ("PRO", "pro"), ("HACKER", "hacker"))
 KATA_KUNCI_PYTHON = {
@@ -20,6 +22,7 @@ AWALAN_ERROR = (
 FONT = "Segoe UI"
 MONO = "Consolas"
 
+# Kumpulan warna untuk tampilan gelap dan terang aplikasi.
 DARK = {
     "background": "#080B18", "sidebar": "#10182C", "panel": "#151F38",
     "panel2": "#1C2945", "panel3": "#0C1224", "hover": "#2B3C60",
@@ -203,6 +206,7 @@ def button_style(c, kind, latar):
             "off_fg": mix(c["panel2"], c["muted"], 0.6)}
 
 
+# Class untuk membuat tombol khusus dengan desain PyChallenge.
 class CosmicButton(tk.Canvas):
     def __init__(self, parent, text, command, style, height=38, padx=20, size=10,
                  stretch=False, align="center", icon=None, glow=False):
@@ -412,6 +416,7 @@ class MiniScrollbar(tk.Canvas):
         self._command("moveto", max(0.0, event.y / h - self._offset))
 
 
+# Class untuk membuat dialog atau jendela pemberitahuan.
 class CosmicDialog:
     def __init__(self, app, lebar, tinggi, aksen=None, on_close=None):
         c = app.c
@@ -480,7 +485,10 @@ class CosmicDialog:
             self.on_close()
 
 
+# Class utama yang mengatur seluruh tampilan dan interaksi PyChallenge.
 class ProgrammingChallengeApp:
+     # Membuat jendela utama, mengatur ukuran aplikasi,
+     # tema, dan komponen awal.
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("PyChallenge | Perbatasan Kosmik")
@@ -1361,6 +1369,7 @@ class ProgrammingChallengeApp:
 
     # -------------------------------------------------------------- dashboard
 
+    # Menampilkan halaman dashboard sebagai halaman utama aplikasi.
     def show_dashboard(self, scroll_pos=0.0):
         halaman = self.mulai_halaman("dashboard")
         c = self.c
@@ -1604,6 +1613,8 @@ class ProgrammingChallengeApp:
 
     # ------------------------------------------------------------------- game
 
+     # Memulai permainan dan mengatur ulang skor, nyawa, serta waktu.
+     # Fungsi ini juga meminta soal pertama dari QuizEngine.
     def start_game(self):
         self.stop_timer()
         self.stop_transition()
@@ -1716,6 +1727,7 @@ class ProgrammingChallengeApp:
 
         langkah(0)
 
+    # Menampilkan halaman soal sesuai tingkat kesulitan yang dipilih.
     def show_quiz_page(self):
         self.page_name = "quiz"
         self.clear_screen()
@@ -2388,6 +2400,7 @@ class ProgrammingChallengeApp:
         if self.game_active and self.timer_job is None:
             self.timer_job = self.root.after(1000, self.timer_tick)
 
+     # Mengatur timer agar waktu permainan berkurang setiap detik.
     def timer_tick(self):
         self.timer_job = None
         if not self.game_active:
@@ -2403,6 +2416,7 @@ class ProgrammingChallengeApp:
 
     # ----------------------------------------------------------------- jawaban
 
+     # Mengatur timer agar waktu permainan berkurang setiap detik.
     def ambil_jawaban(self):
         if self.level == "noob":
             return self.selected_answer.get().strip()
@@ -2419,6 +2433,7 @@ class ProgrammingChallengeApp:
                 tombol.set_enabled(not terkunci)
         self.perbarui_tombol_hint()
 
+    # Mengirim jawaban pengguna ke QuizEngine untuk diperiksa.
     def submit_answer(self):
         if not self.game_active or self.submitting:
             return
@@ -2438,6 +2453,8 @@ class ProgrammingChallengeApp:
         hasil = self.engine.submit_answer(jawaban, waktu_pengerjaan)
         self.process_answer_result(hasil)
 
+    # Menampilkan hasil pemeriksaan jawaban,
+    # termasuk pesan benar atau salah dan perubahan skor.
     def process_answer_result(self, hasil):
         if not isinstance(hasil, dict):
             hasil = {}
@@ -2498,6 +2515,7 @@ class ProgrammingChallengeApp:
         if self.timer_job is None:
             self.schedule_timer()
 
+     # Menjalankan fitur Test Run untuk mencoba kode sebelum dikirim.
     def test_run_code(self):
         if not self.game_active or self.level == "noob" or self.submitting or self.engine is None:
             return
@@ -2524,6 +2542,7 @@ class ProgrammingChallengeApp:
         editor.focus_set()
         self.tampilkan_konsol("Kode direset\nKode dikembalikan ke kode awal soal ini.", "muted")
 
+    # Meminta petunjuk dari QuizEngine dan menampilkannya pada layar.
     def use_hint(self):
         if not self.game_active or self.submitting or self.engine is None:
             return
@@ -2545,6 +2564,8 @@ class ProgrammingChallengeApp:
             self.show_notice("Petunjuk tidak tersedia",
                              str(hasil.get("hint", "Belum ada petunjuk untuk soal ini.")), "gold")
 
+    # Mengakhiri permainan, mengambil hasil akhir,
+    # dan menampilkan halaman hasil.
     def finish_game(self):
         self.transition_job = None
         if self.result_saved:
